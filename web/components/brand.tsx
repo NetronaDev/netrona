@@ -1,10 +1,18 @@
-import Image from "next/image";
 import { ArrowRight, ArrowUpRight } from "lucide-react";
 import { STROKE } from "./icons";
 
-/** Netrona mark: a white folded N on an orange square (public/netrona-icon.svg). Works at 16 px. */
+/** Netrona mark: three nodes and two edges forming an N, the last node lit. Works at 16 px. */
 export function Mark({ size = 24, className = "" }: { size?: number; className?: string }) {
-  return <Image src="/netrona-icon.svg" alt="" width={size} height={size} aria-hidden unoptimized className={`shrink-0 ${className}`} />;
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden className={`shrink-0 ${className}`}>
+      <rect x="0.75" y="0.75" width="22.5" height="22.5" rx="5.25" fill="var(--ink)" />
+      <path d="M7 17V7l10 10V7" stroke="var(--ink-text)" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx="7" cy="17" r="2" fill="var(--ink)" stroke="var(--ink-text)" strokeWidth="1.4" />
+      <circle cx="7" cy="7" r="2" fill="var(--ink)" stroke="var(--ink-text)" strokeWidth="1.4" />
+      <circle cx="17" cy="17" r="2" fill="var(--ink)" stroke="var(--ink-text)" strokeWidth="1.4" />
+      <circle cx="17" cy="7" r="2.3" fill="var(--accent-bright)" />
+    </svg>
+  );
 }
 
 export function Wordmark({ className = "" }: { className?: string }) {

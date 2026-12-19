@@ -11,7 +11,7 @@
     "https://netrona-rh.vercel.app",
     "https://nexora-rh.vercel.app"
   ],
-  "github": "https://github.com/NetronaDev/netrona",
+  "github": null,
   "platformTokenCA": {
     "4663": null
   },
