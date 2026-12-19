@@ -3,6 +3,7 @@ import { FAMILY_LABEL, coreToken, explorerAddress, type DetectedFactory, type De
 import { TokenIcon } from "@/components/tokens";
 import { StatusPill } from "@/components/ui";
 import { short } from "@/lib/format";
+import { DESIGN_LOGO, factoryProject } from "@/lib/factory-projects";
 
 const funded = (p: DetectedPool) => (p.state.liquidity !== undefined ? BigInt(p.state.liquidity) > 0n : BigInt(p.state.reserve0 ?? 0) > 0n && BigInt(p.state.reserve1 ?? 0) > 0n);
 const sym = (a: string) => coreToken(a)?.symbol ?? short(a);
@@ -35,7 +36,26 @@ function Check({ pass }: { pass: boolean | null }) {
   );
 }
 
+/** The operator's logo when the factory is known; otherwise the copied design's logo, greyed, with its version. */
+function FactoryLogo({ f }: { f: DetectedFactory }) {
+  const project = factoryProject(f.address);
+  const version = f.family === "uniswap-v2" ? "V2" : "V3";
+  if (project)
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img src={project.logo} alt="" width={32} height={32} className="h-8 w-8 shrink-0 rounded-md object-cover" aria-hidden />
+    );
+  return (
+    <span className="relative h-8 w-8 shrink-0" aria-hidden>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={DESIGN_LOGO} alt="" width={32} height={32} className="h-8 w-8 rounded-md bg-raised object-contain p-1 opacity-60 grayscale" />
+      <span className="absolute -bottom-1 -right-1 rounded bg-ink px-1 font-display text-[9px] leading-[14px] text-ink-text">{version}</span>
+    </span>
+  );
+}
+
 function FactoryRow({ f, block }: { f: DetectedFactory; block: number }) {
+  const project = factoryProject(f.address);
   const listedFunded = f.listedPools.filter(funded).length;
   const failed = f.checks.filter((c) => !c.pass);
   return (
@@ -43,11 +63,9 @@ function FactoryRow({ f, block }: { f: DetectedFactory; block: number }) {
       <details className="group">
         <summary className="grid cursor-pointer list-none grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 px-4 py-3.5 transition-colors duration-150 hover:bg-bg sm:px-5 md:grid-cols-[minmax(0,1.6fr)_120px_minmax(0,1fr)_minmax(0,1fr)_110px_20px] [&::-webkit-details-marker]:hidden">
           <span className="flex min-w-0 items-center gap-3">
-            <span className="inline-grid h-8 w-8 shrink-0 place-items-center rounded-md bg-ink font-display text-[13px] text-ink-text" aria-hidden>
-              {f.family === "uniswap-v2" ? "V2" : "V3"}
-            </span>
+            <FactoryLogo f={f} />
             <span className="min-w-0">
-              <span className="block truncate font-medium">{title(f)}</span>
+              <span className="block truncate font-medium">{project && !f.integrated ? project.name : title(f)}</span>
               <span className="num block truncate text-[12px] text-text-3">
                 Factory {short(f.address)}
               </span>
