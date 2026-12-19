@@ -99,8 +99,8 @@ const SECTIONS: Array<{ id: string; title: string; body: React.ReactNode }> = [
           names the token and amount you start with, splits that amount over
           up to four branches, and gives each branch up to eight steps: swap,
           deposit, withdraw, supply, borrow, repay or add liquidity. Triggers,
-          watchers and alerts can be stored in it too; they start working when
-          automation switches on.
+          watchers and alerts can be stored in it too. To run a plan on a
+          schedule, turn it into an Automation rule.
         </p>
         <p>
           While you build, each step is checked against its neighbour. A vault
@@ -145,6 +145,16 @@ const SECTIONS: Array<{ id: string; title: string; body: React.ReactNode }> = [
           unlimited allowance is never requested. Sent step by step, a Uniswap
           V4 swap goes through the Universal Router with a Permit2 approval for
           that same amount, which expires after 30 minutes.
+        </p>
+        <p>
+          <strong>On a schedule.</strong> An Automation rule repeats one route
+          through <code>NetronaAutomation</code>. You sign the exact steps, the
+          input amount per run, how many runs, the time between them, an end
+          date and the minimum output of each run. Once a run is due, any
+          address may call <code>run</code>: the contract checks the route,
+          the schedule and the minimum, takes the input from your allowance and
+          sends the output to you. A keeper sends due runs every minute and
+          pays their gas, and <code>cancelRule</code> stops a rule at any time.
         </p>
       </>
     ),
