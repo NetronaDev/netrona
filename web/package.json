@@ -14,6 +14,7 @@
   "dependencies": {
     "@anthropic-ai/sdk": "^1.22.0",
     "@netrona/sdk": "workspace:*",
+    "@walletconnect/ethereum-provider": "2.26.2",
     "@xyflow/react": "^12.12.1",
     "lucide-react": "^1.84.0",
     "next": "16.4.6",

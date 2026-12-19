@@ -375,7 +375,7 @@ body {
 
 /* Protocol graph: lines of the new view fade in while the canvas re-fits */
 .edge-in {
-  animation: nx-fade 450ms var(--ease-out) both;
+  animation: nx-fade 450ms var(--ease-out) backwards;
 }
 
 /* Protocol graph stage: dark, a soft glow behind the hubs, tokens glide to their place when the view changes */
@@ -387,9 +387,11 @@ body {
 .gv-stage .react-flow__controls { border: 1px solid var(--ink-line); box-shadow: none; }
 .gv-stage .react-flow__controls-button { background: var(--ink-2); border-bottom: 1px solid var(--ink-line); fill: var(--ink-text-2); color: var(--ink-text-2); }
 .gv-stage .react-flow__controls-button:hover { background: var(--ink-3); fill: var(--ink-text); }
-.gv-spoke { opacity: 0.45; transition: opacity 220ms var(--ease-out); }
-.gv-spoke[data-state="near"], .gv-spoke[data-state="route"] { opacity: 1; }
-.gv-spoke[data-state="dim"] { opacity: 0.08; }
+/* Line strength is set on each stroke, not as group opacity: a group with opacity below 1 is painted off screen first,
+   and 40 of them redrawn on every pinch frame made phone browsers drop lines and nodes for a moment. */
+.gv-spoke path { transition: stroke-opacity 220ms var(--ease-out); }
+.gv-spoke[data-state="base"] path { stroke-opacity: 0.45; }
+.gv-spoke[data-state="dim"] path { stroke-opacity: 0.08; }
 .gv-node { transition: opacity 220ms var(--ease-out); }
 .gv-node[data-dim] { opacity: 0.2; }
 .gv-orb {

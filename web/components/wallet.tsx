@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPublicClient, getAddress, http, numberToHex, type Address, type Hex } from "viem";
 import { EXPLORER, robinhood } from "@netrona/sdk";
+import { walletConnectId } from "@/lib/config";
 
 export type Eip1193 = { request: (a: { method: string; params?: unknown[] }) => Promise<unknown>; on?: (e: string, f: (...a: any[]) => void) => void; removeListener?: (e: string, f: (...a: any[]) => void) => void };
 export type WalletInfo = { uuid: string; name: string; icon: string; rdns: string; provider: Eip1193 };
@@ -16,6 +17,8 @@ type Ctx = {
   connecting: boolean;
   error: string | null;
   connect: (w?: WalletInfo) => Promise<void>;
+  /** WalletConnect: a wallet app on a phone. Null while no project id is configured. */
+  connectPhone: (() => Promise<void>) | null;
   disconnect: () => void;
   switchNetwork: () => Promise<void>;
   sendTransaction: (tx: { to: Address; data: Hex; value: bigint }) => Promise<Hex>;
@@ -135,7 +138,43 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     [wallets],
   );
 
+  const connectPhone = useCallback(async () => {
+    if (!walletConnectId) return;
+    setConnecting(true);
+    setError(null);
+    try {
+      const { connectPhone: open } = await import("./phone-wallet");
+      const r = await open(walletConnectId);
+      walletRef.current = r.wallet;
+      setWallet(r.wallet);
+      setAccount(r.accounts[0] ? getAddress(r.accounts[0]) : null);
+      setChainId(r.chainId);
+      localStorage.setItem("netrona:wallet", r.wallet.rdns);
+    } catch (e) {
+      const msg = String((e as Error)?.message ?? "");
+      setError(/reject|closed|cancel/i.test(msg) ? "Connection cancelled." : "The wallet app did not connect. Try again.");
+    } finally {
+      setConnecting(false);
+    }
+  }, []);
+
+  // Restore a phone wallet session from an earlier visit.
+  useEffect(() => {
+    if (!walletConnectId || localStorage.getItem("netrona:wallet") !== "walletconnect") return;
+    import("./phone-wallet")
+      .then(({ restorePhone }) => restorePhone(walletConnectId!))
+      .then((r) => {
+        if (!r || walletRef.current) return;
+        walletRef.current = r.wallet;
+        setWallet(r.wallet);
+        setAccount(r.accounts[0] ? getAddress(r.accounts[0]) : null);
+        setChainId(r.chainId);
+      })
+      .catch(() => {});
+  }, []);
+
   const disconnect = useCallback(() => {
+    if (walletRef.current?.rdns === "walletconnect" && walletConnectId) import("./phone-wallet").then(({ disconnectPhone }) => disconnectPhone(walletConnectId!));
     walletRef.current = null;
     setWallet(null);
     setAccount(null);
@@ -227,8 +266,8 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   );
 
   const value = useMemo<Ctx>(
-    () => ({ wallets, wallet, account, chainId, wrongNetwork: !!account && chainId !== robinhood.id, connecting, error, connect, disconnect, switchNetwork, sendTransaction, canBatch, sendCalls, callsStatus }),
-    [wallets, wallet, account, chainId, connecting, error, connect, disconnect, switchNetwork, sendTransaction, canBatch, sendCalls, callsStatus],
+    () => ({ wallets, wallet, account, chainId, wrongNetwork: !!account && chainId !== robinhood.id, connecting, error, connect, connectPhone: walletConnectId ? connectPhone : null, disconnect, switchNetwork, sendTransaction, canBatch, sendCalls, callsStatus }),
+    [wallets, wallet, account, chainId, connecting, error, connect, connectPhone, disconnect, switchNetwork, sendTransaction, canBatch, sendCalls, callsStatus],
   );
   return <WalletCtx.Provider value={value}>{children}</WalletCtx.Provider>;
 }

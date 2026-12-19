@@ -569,7 +569,7 @@ export function GraphView({ data }: { data: GraphData }) {
 
         {/* top overlay: what the graph shows, and which protocols */}
         <div className="pointer-events-none absolute inset-x-3 top-3 flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-          <div role="group" aria-label="What the graph shows" className="pointer-events-auto inline-flex shrink-0 self-start rounded-lg border border-ink-line bg-ink-2/90 p-1 text-[13px] backdrop-blur">
+          <div role="group" aria-label="What the graph shows" className="pointer-events-auto inline-flex shrink-0 self-start rounded-lg border border-ink-line bg-ink-2/90 p-1 text-[13px]">
             {(["swaps", "positions"] as const).map((v) => (
               <button
                 key={v}
@@ -594,7 +594,7 @@ export function GraphView({ data }: { data: GraphData }) {
                   onClick={() => setHidden((h) => (h.has(p.id) ? new Set([...h].filter((x) => x !== p.id)) : new Set([...h, p.id])))}
                   aria-pressed={!off}
                   title={off ? `Show ${p.name}` : `Hide ${p.name}`}
-                  className={`flex min-h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 backdrop-blur transition-colors duration-150 ${off ? "border-ink-line bg-ink/60 text-ink-text-2/60 line-through" : "border-ink-line bg-ink-2/90 text-ink-text hover:bg-ink-3"}`}
+                  className={`flex min-h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 transition-colors duration-150 ${off ? "border-ink-line bg-ink/60 text-ink-text-2/60 line-through" : "border-ink-line bg-ink-2/90 text-ink-text hover:bg-ink-3"}`}
                 >
                   <span className="h-2 w-2 rounded-full" style={{ background: off ? "var(--ink-line)" : colorOf(p.id) }} />
                   {p.name}
@@ -607,7 +607,7 @@ export function GraphView({ data }: { data: GraphData }) {
         {/* bottom overlay: what is under the pointer, or how to read the lines */}
         <div className="pointer-events-none absolute bottom-3 left-3 right-16 flex items-end">
           {readout ? (
-            <div key={readout.id} className="fade-in rounded-lg border border-ink-line bg-ink-2/95 px-3 py-2 backdrop-blur">
+            <div key={readout.id} className="fade-in rounded-lg border border-ink-line bg-ink-2/95 px-3 py-2">
               <p className="flex items-center gap-2 text-[14px] font-medium">
                 {!isPos(readout.id) && <TokenIcon symbol={label(readout.id)} address={byId.get(readout.id)?.address} size={18} />}
                 {label(readout.id)}
@@ -627,7 +627,7 @@ export function GraphView({ data }: { data: GraphData }) {
               )}
             </div>
           ) : (
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border border-ink-line bg-ink-2/90 px-3 py-2 text-[11.5px] text-ink-text-2 backdrop-blur">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border border-ink-line bg-ink-2/90 px-3 py-2 text-[11.5px] text-ink-text-2">
               <span className="hidden items-center gap-1.5 sm:flex">
                 <MousePointerClick size={13} strokeWidth={STROKE} aria-hidden /> Point to light up, tap for details
               </span>

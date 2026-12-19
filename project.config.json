@@ -12,8 +12,9 @@
     "https://nexora-rh.vercel.app"
   ],
   "github": null,
+  "walletConnectProjectId": "e3bbe2151cff4de96d77c3c6b4b5cc72",
   "platformTokenCA": {
     "4663": null
   },
-  "note": "Only place for name, tagline, ticker, X URL, site and platform token CA. Env vars NEXT_PUBLIC_X_URL and NEXT_PUBLIC_PLATFORM_CA_4663 override. Ticker is empty until the owner picks one (O5); x stays null until the owner gives the handle (O2)."
+  "note": "Only place for name, tagline, ticker, X URL, site, platform token CA and the WalletConnect project id (public by design; allowed domains are set in the Reown dashboard). Env vars NEXT_PUBLIC_X_URL, NEXT_PUBLIC_PLATFORM_CA_4663 and NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID override. Ticker is empty until the owner picks one (O5); x stays null until the owner gives the handle (O2)."
 }
