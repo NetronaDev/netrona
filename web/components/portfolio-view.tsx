@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { isAddress } from "viem";
 import { IS_TESTNET, explorerAddress } from "@netrona/sdk";
 import { LpPositions } from "./lp-positions";
+import { RunHistory } from "./run-history";
 import { TxList, useTxRunner, type RunTx } from "./tx-runner";
 import { useWallet } from "./wallet";
 import { ConnectButton } from "./connect";
@@ -562,6 +563,7 @@ export function PortfolioView({
               onDone={() => setRefresh((r) => r + 1)}
             />
           )}
+          <RunHistory address={rep.user} refresh={refresh} />
           <p className="mt-6 text-[12.5px] text-text-3">
             Reads {rep.coverage.join(", ")}
             {!IS_TESTNET && ", Uniswap V3 and V4 liquidity positions"}.

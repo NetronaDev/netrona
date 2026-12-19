@@ -12,6 +12,7 @@ export * from "./simulate";
 export * from "./positions";
 export * from "./intent";
 export * from "./deployments";
+export * from "./routerHistory";
 export { buildRegistry, readMarketState, scanMarkets, scanRecentDeployments } from "./discovery/build";
 export { advanceRegistry, type LiveRegistry } from "./discovery/live";
 export { classifyContract } from "./discovery/classify";
