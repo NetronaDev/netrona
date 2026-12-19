@@ -1,0 +1,14 @@
+node_modules
+.next
+out
+dist
+contracts/out
+contracts/cache
+contracts/broadcast
+.env
+.env.local
+.env.*.local
+*.log
+.vercel
+indexer/.state
+contracts/deployments/*-fork.json

@@ -1,0 +1,419 @@
+import { decodeAbiParameters, getAddress, keccak256, toHex, type Address, type Hex, type PublicClient } from "viem";
+import { ADDR, CHAIN_ID } from "../chain";
+import { erc20Abi, erc4626Abi, morphoAbi, uniV3PoolAbi, v4StateViewAbi } from "../abis";
+import { CORE_TOKENS, coreToken, safeName, safeSymbol } from "../tokens";
+import type { DiscoveredContract, Market, Protocol, Registry } from "../types";
+import { scanLogs } from "./logs";
+import { classifyContract } from "./classify";
+
+const TOPIC = {
+  v3PoolCreated: keccak256(toHex("PoolCreated(address,address,uint24,int24,address)")),
+  v4Initialize: keccak256(toHex("Initialize(bytes32,address,address,uint24,int24,address,uint160,int24)")),
+  morphoCreateMarket: keccak256(toHex("CreateMarket(bytes32,(address,address,address,address,uint256))")),
+  vaultV2Created: keccak256(toHex("CreateVaultV2(address,address,bytes32,address)")),
+} as const;
+
+const core = new Set(CORE_TOKENS.filter((t) => t.kind !== "native").map((t) => t.address.toLowerCase()));
+const isCore = (a: string) => core.has(a.toLowerCase());
+const asTopic = (a: string) => `0x${a.slice(2).toLowerCase().padStart(64, "0")}` as Hex;
+/** Hub tokens: every listed pool pairs one of these (the RPC allows one value per topic position over wide ranges). */
+const HUBS = [ADDR.USDG, ADDR.WETH].map(asTopic);
+
+async function scanByHubs(client: PublicClient, address: Address, topic0: Hex, positions: number[], latest: bigint, extra: Hex[] = [], fromBlock = 0n) {
+  const seen = new Set<string>();
+  const out: Awaited<ReturnType<typeof scanLogs>> = [];
+  for (const pos of positions) {
+    for (const hub of [...HUBS, ...extra]) {
+      const topics: Array<Hex | null> = [];
+      for (let i = 1; i < pos; i++) topics.push(null);
+      topics.push(hub);
+      const logs = await scanLogs(client, { address, topic0, topics, fromBlock, toBlock: latest });
+      for (const l of logs) {
+        const k = `${l.transactionHash}:${l.topics.join()}`;
+        if (!seen.has(k)) {
+          seen.add(k);
+          out.push(l);
+        }
+      }
+    }
+  }
+  return out;
+}
+const topicAddr = (t: Hex | undefined) => getAddress(`0x${(t ?? "0x").slice(-40)}`);
+
+type Log = (msg: string) => void;
+
+/** Chunked multicall so one huge list never blows a request. */
+async function multi<T>(client: PublicClient, calls: any[], size = 150, blockNumber?: bigint, parallel = 1): Promise<Array<{ status: string; result?: T }>> {
+  const chunks: any[][] = [];
+  for (let i = 0; i < calls.length; i += size) chunks.push(calls.slice(i, i + size));
+  const results: Array<Array<{ status: string; result?: T }>> = new Array(chunks.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < chunks.length) {
+      const k = next++;
+      results[k] = (await client.multicall({ contracts: chunks[k]!, allowFailure: true, ...(blockNumber !== undefined ? { blockNumber } : {}) })) as any;
+    }
+  };
+  await Promise.all(Array.from({ length: Math.max(1, Math.min(parallel, chunks.length)) }, worker));
+  return results.flat();
+}
+
+async function tokenMeta(client: PublicClient, addrs: Address[]) {
+  const meta = new Map<string, { symbol: string; decimals: number }>();
+  const unknown = addrs.filter((a) => !coreToken(a));
+  for (const a of addrs) {
+    const t = coreToken(a);
+    if (t) meta.set(a.toLowerCase(), { symbol: t.symbol, decimals: t.decimals });
+  }
+  const r = await multi<any>(
+    client,
+    unknown.flatMap((a) => [
+      { address: a, abi: erc20Abi, functionName: "symbol" },
+      { address: a, abi: erc20Abi, functionName: "decimals" },
+    ]),
+  );
+  unknown.forEach((a, i) => {
+    const s = r[i * 2]!;
+    const d = r[i * 2 + 1]!;
+    meta.set(a.toLowerCase(), {
+      symbol: safeSymbol(s.status === "success" ? (s.result as string) : undefined, a),
+      decimals: d.status === "success" ? Number(d.result) : 18,
+    });
+  });
+  return meta;
+}
+
+export async function buildRegistry(
+  client: PublicClient,
+  opts: { log?: Log; recentBlocks?: number; previous?: Registry } = {},
+): Promise<Registry> {
+  const log = opts.log ?? (() => {});
+  const latest = await client.getBlockNumber();
+  log(`latest block ${latest}`);
+  const { markets, stats } = await scanMarkets(client, 0n, latest, { log });
+
+  // ---------------------------------------------------------------- recent deployments (any contract)
+  const discovered = await scanRecentDeployments(client, latest, opts.recentBlocks ?? 0, log);
+  const prevDisc = opts.previous?.discovered ?? [];
+  const seen = new Set(discovered.map((d) => d.address.toLowerCase()));
+  const allDisc = [...discovered, ...prevDisc.filter((d) => !seen.has(d.address.toLowerCase()))].slice(0, 500);
+  stats.discoveredContracts = allDisc.length;
+
+  return {
+    chainId: CHAIN_ID,
+    generatedAt: new Date().toISOString(),
+    block: Number(latest),
+    protocols: protocols(markets, stats),
+    markets,
+    discovered: allDisc,
+    stats,
+  };
+}
+
+/**
+ * Markets created in [fromBlock, toBlock] by the four indexed protocols, with their state at toBlock.
+ * buildRegistry scans from block 0; advanceRegistry (live.ts) scans only the blocks after the snapshot.
+ * Stats count what this window found (totals when fromBlock is 0).
+ * `keepEmptyV4` bounds how many V4 pools without liquidity are kept (the full pass keeps 100 for the explorer).
+ */
+export async function scanMarkets(
+  client: PublicClient,
+  fromBlock: bigint,
+  latest: bigint,
+  opts: { log?: Log; keepEmptyV4?: number } = {},
+): Promise<{ markets: Market[]; stats: Record<string, number> }> {
+  const log = opts.log ?? (() => {});
+  const markets: Market[] = [];
+  const stats: Record<string, number> = {};
+
+  // ---------------------------------------------------------------- Uniswap V3
+  log("scanning Uniswap V3 PoolCreated");
+  const v3Logs = await scanByHubs(client, ADDR.UNI_V3_FACTORY, TOPIC.v3PoolCreated, [1, 2], latest, [], fromBlock);
+  stats.uniswapV3ListedCandidates = v3Logs.length;
+  const v3 = v3Logs
+    .map((l) => {
+      const [tickSpacing, pool] = decodeAbiParameters([{ type: "int24" }, { type: "address" }], l.data);
+      return { token0: topicAddr(l.topics[1]), token1: topicAddr(l.topics[2]), fee: Number(BigInt(l.topics[3]!)), tickSpacing, pool: getAddress(pool), block: Number(l.blockNumber) };
+    })
+    .filter((p) => isCore(p.token0) && isCore(p.token1));
+  const v3State = await multi<bigint>(client, v3.map((p) => ({ address: p.pool, abi: uniV3PoolAbi, functionName: "liquidity" })));
+  const v3Slot0 = await multi<readonly [bigint, number]>(client, v3.map((p) => ({ address: p.pool, abi: uniV3PoolAbi, functionName: "slot0" })));
+  v3.forEach((p, i) => {
+    markets.push({
+      id: p.pool,
+      protocolId: "uniswap-v3",
+      kind: "uniswap-v3-pool",
+      address: p.pool,
+      tokens: [p.token0, p.token1],
+      params: { fee: p.fee, tickSpacing: p.tickSpacing },
+      state: { liquidity: String(v3State[i]?.result ?? 0n), sqrtPriceX96: String(v3Slot0[i]?.result?.[0] ?? 0n), tick: String(v3Slot0[i]?.result?.[1] ?? 0) },
+      createdBlock: p.block,
+    });
+  });
+  stats.uniswapV3ListedPools = v3.length;
+  log(`uniswap v3: ${v3.length} pools between listed tokens`);
+
+  // ---------------------------------------------------------------- Uniswap V4
+  log("scanning Uniswap V4 Initialize");
+  const v4Logs = await scanByHubs(client, ADDR.UNI_V4_POOL_MANAGER, TOPIC.v4Initialize, [2, 3], latest, [`0x${"0".repeat(64)}` as Hex], fromBlock);
+  stats.uniswapV4ListedCandidates = v4Logs.length;
+  const v4 = v4Logs.filter((l) => {
+    const c0 = topicAddr(l.topics[2]);
+    const c1 = topicAddr(l.topics[3]);
+    return (c0 === "0x0000000000000000000000000000000000000000" || isCore(c0)) && isCore(c1);
+  });
+  // Liquidity and price of every listed pool; all pools with liquidity are kept, plus up to 100 empty ones for the explorer.
+  const v4Ids = v4.map((l) => l.topics[1]! as Hex);
+  const v4Liq = await multi<bigint>(client, v4Ids.map((id) => ({ address: ADDR.UNI_V4_STATE_VIEW, abi: v4StateViewAbi, functionName: "getLiquidity", args: [id] })));
+  const liquidIdx = v4.map((_, i) => i).filter((i) => ((v4Liq[i]?.result as bigint | undefined) ?? 0n) > 0n);
+  const emptyIdx = v4.map((_, i) => i).filter((i) => !(((v4Liq[i]?.result as bigint | undefined) ?? 0n) > 0n)).slice(0, opts.keepEmptyV4 ?? 100);
+  const keep = [...liquidIdx, ...emptyIdx];
+  const v4Slot0 = await multi<readonly [bigint, number, number, number]>(client, keep.map((i) => ({ address: ADDR.UNI_V4_STATE_VIEW, abi: v4StateViewAbi, functionName: "getSlot0", args: [v4Ids[i]!] })));
+  keep.forEach((i, k) => {
+    const l = v4[i]!;
+    const [fee, tickSpacing, hooks] = decodeAbiParameters([{ type: "uint24" }, { type: "int24" }, { type: "address" }, { type: "uint160" }, { type: "int24" }], l.data);
+    const s0 = v4Slot0[k]?.result;
+    markets.push({
+      id: l.topics[1]!,
+      protocolId: "uniswap-v4",
+      kind: "uniswap-v4-pool",
+      tokens: [topicAddr(l.topics[2]), topicAddr(l.topics[3])],
+      params: { fee: Number(fee), tickSpacing: Number(tickSpacing), hooks: getAddress(hooks) },
+      state: { liquidity: String((v4Liq[i]?.result as bigint | undefined) ?? 0n), sqrtPriceX96: String(s0?.[0] ?? 0n), tick: String(s0?.[1] ?? 0) },
+      createdBlock: Number(l.blockNumber),
+    });
+  });
+  stats.uniswapV4ListedPools = v4.length;
+  stats.uniswapV4LiquidPools = liquidIdx.length;
+  log(`uniswap v4: ${v4.length} pools between listed tokens, ${liquidIdx.length} with liquidity`);
+
+  // ---------------------------------------------------------------- Morpho Blue
+  log("scanning Morpho Blue CreateMarket");
+  const mLogs = await scanLogs(client, { address: ADDR.MORPHO_BLUE, topic0: TOPIC.morphoCreateMarket, fromBlock, toBlock: latest });
+  stats.morphoMarkets = mLogs.length;
+  const mk = mLogs
+    .map((l) => {
+      const [p] = decodeAbiParameters(
+        [{ type: "tuple", components: [{ name: "loanToken", type: "address" }, { name: "collateralToken", type: "address" }, { name: "oracle", type: "address" }, { name: "irm", type: "address" }, { name: "lltv", type: "uint256" }] }],
+        l.data,
+      );
+      return { id: l.topics[1]!, p, block: Number(l.blockNumber) };
+    })
+    .filter((m) => isCore(m.p.loanToken));
+  const mState = await multi<readonly bigint[]>(client, mk.map((m) => ({ address: ADDR.MORPHO_BLUE, abi: morphoAbi, functionName: "market", args: [m.id] })));
+  const collMeta = await tokenMeta(client, [...new Set(mk.map((m) => getAddress(m.p.collateralToken)))]);
+  mk.forEach((m, i) => {
+    const s = mState[i]?.result;
+    const loan = coreToken(m.p.loanToken)!;
+    const coll = collMeta.get(m.p.collateralToken.toLowerCase());
+    markets.push({
+      id: m.id,
+      protocolId: "morpho-blue",
+      kind: "morpho-market",
+      tokens: [getAddress(m.p.loanToken), getAddress(m.p.collateralToken)],
+      name: `${coll?.symbol ?? "?"} / ${loan.symbol} · ${(Number(m.p.lltv) / 1e16).toFixed(1)}% LLTV`,
+      params: {
+        loanToken: getAddress(m.p.loanToken),
+        collateralToken: getAddress(m.p.collateralToken),
+        oracle: getAddress(m.p.oracle),
+        irm: getAddress(m.p.irm),
+        lltv: m.p.lltv.toString(),
+      },
+      state: s ? { totalSupplyAssets: String(s[0]), totalBorrowAssets: String(s[2]) } : {},
+      createdBlock: m.block,
+    });
+  });
+  stats.morphoListedMarkets = mk.length;
+  log(`morpho blue: ${mLogs.length} markets, ${mk.length} lending a listed token`);
+
+  // ---------------------------------------------------------------- Morpho Vaults V2 (ERC-4626)
+  log("scanning Morpho VaultV2Factory");
+  const vLogs = await scanLogs(client, { address: ADDR.MORPHO_VAULT_V2_FACTORY, topic0: TOPIC.vaultV2Created, fromBlock, toBlock: latest });
+  stats.morphoVaults = vLogs.length;
+  const vaults = vLogs.map((l) => ({ asset: topicAddr(l.topics[2]), vault: topicAddr(l.topics[3]), block: Number(l.blockNumber) })).filter((v) => isCore(v.asset));
+  const vr = await multi<any>(
+    client,
+    vaults.flatMap((v) => [
+      { address: v.vault, abi: erc20Abi, functionName: "name" },
+      { address: v.vault, abi: erc20Abi, functionName: "symbol" },
+      { address: v.vault, abi: erc20Abi, functionName: "decimals" },
+      { address: v.vault, abi: erc4626Abi, functionName: "totalAssets" },
+      { address: v.vault, abi: erc4626Abi, functionName: "asset" },
+    ]),
+  );
+  vaults.forEach((v, i) => {
+    const g = (k: number) => vr[i * 5 + k];
+    if (g(4)?.status !== "success" || (g(4)!.result as string).toLowerCase() !== v.asset.toLowerCase()) return;
+    markets.push({
+      id: v.vault,
+      protocolId: "morpho-vaults",
+      kind: "erc4626-vault",
+      address: v.vault,
+      tokens: [v.asset],
+      shareToken: v.vault,
+      name: safeName(g(0)?.result as string, `Vault ${v.vault.slice(0, 8)}`),
+      symbol: safeSymbol(g(1)?.result as string, v.vault),
+      decimals: g(2)?.status === "success" ? Number(g(2)!.result) : 18,
+      params: { standard: "erc4626", family: "morpho-vault-v2" },
+      state: { totalAssets: String(g(3)?.result ?? 0n) },
+      createdBlock: v.block,
+    });
+  });
+  stats.morphoListedVaults = markets.filter((m) => m.kind === "erc4626-vault").length;
+  log(`morpho vaults: ${vLogs.length} vaults, ${stats.morphoListedVaults} holding a listed token`);
+  return { markets, stats };
+}
+
+/** State of every market at `blockNumber`: pool liquidity and price, Morpho supply and borrow, vault assets. */
+export async function readMarketState(client: PublicClient, markets: Market[], blockNumber: bigint): Promise<Market[]> {
+  const calls: any[] = [];
+  const slots: Array<{ i: number; n: number }> = [];
+  markets.forEach((m, i) => {
+    const start = calls.length;
+    if (m.kind === "uniswap-v3-pool" && m.address) {
+      calls.push({ address: m.address, abi: uniV3PoolAbi, functionName: "liquidity" }, { address: m.address, abi: uniV3PoolAbi, functionName: "slot0" });
+    } else if (m.kind === "uniswap-v4-pool") {
+      calls.push(
+        { address: ADDR.UNI_V4_STATE_VIEW, abi: v4StateViewAbi, functionName: "getLiquidity", args: [m.id] },
+        { address: ADDR.UNI_V4_STATE_VIEW, abi: v4StateViewAbi, functionName: "getSlot0", args: [m.id] },
+      );
+    } else if (m.kind === "morpho-market") {
+      calls.push({ address: ADDR.MORPHO_BLUE, abi: morphoAbi, functionName: "market", args: [m.id] });
+    } else if (m.kind === "erc4626-vault" && m.address) {
+      calls.push({ address: m.address, abi: erc4626Abi, functionName: "totalAssets" });
+    }
+    slots.push({ i: start, n: calls.length - start });
+  });
+  const r = await multi<any>(client, calls, 150, blockNumber, 6);
+  // A read that failed keeps no number: the caller sees an error state, never an old value.
+  const failed = r.filter((x) => x.status !== "success").length;
+  if (failed > calls.length / 2) throw new Error(`state read failed for ${failed} of ${calls.length} calls`);
+  return markets.map((m, k) => {
+    const { i, n } = slots[k]!;
+    if (!n) return m;
+    const g = (j: number) => (r[i + j]?.status === "success" ? r[i + j]!.result : undefined);
+    if (m.kind === "uniswap-v3-pool" || m.kind === "uniswap-v4-pool") {
+      const liq = g(0) as bigint | undefined;
+      const s0 = g(1) as readonly [bigint, number] | undefined;
+      if (liq === undefined || !s0) return { ...m, state: {} };
+      return { ...m, state: { liquidity: String(liq), sqrtPriceX96: String(s0[0]), tick: String(s0[1]) } };
+    }
+    if (m.kind === "morpho-market") {
+      const s = g(0) as readonly bigint[] | undefined;
+      return { ...m, state: s ? { totalSupplyAssets: String(s[0]), totalBorrowAssets: String(s[2]) } : {} };
+    }
+    const ta = g(0) as bigint | undefined;
+    return { ...m, state: ta === undefined ? {} : { totalAssets: String(ta) } };
+  });
+}
+
+/** Contracts created by plain deployment transactions in the last `n` blocks, classified by interface probes. */
+export async function scanRecentDeployments(client: PublicClient, latest: bigint, n: number, log: Log): Promise<DiscoveredContract[]> {
+  if (n <= 0) return [];
+  log(`scanning the last ${n} blocks for new contracts`);
+  const out: DiscoveredContract[] = [];
+  const nums = Array.from({ length: n }, (_, i) => latest - BigInt(i));
+  for (let i = 0; i < nums.length; i += 10) {
+    const blocks = await Promise.all(nums.slice(i, i + 10).map((b) => client.getBlock({ blockNumber: b, includeTransactions: true }).catch(() => null)));
+    for (const b of blocks) {
+      if (!b) continue;
+      for (const tx of b.transactions) {
+        if (typeof tx === "string" || tx.to) continue;
+        const rc = await client.getTransactionReceipt({ hash: tx.hash }).catch(() => null);
+        if (!rc?.contractAddress || rc.status !== "success") continue;
+        const d = await classifyContract(client, getAddress(rc.contractAddress), Number(b.number));
+        d.tx = tx.hash;
+        out.push(d);
+      }
+    }
+  }
+  log(`found ${out.length} new contracts`);
+  return out;
+}
+
+export function protocols(markets: Market[], stats: Record<string, number>): Protocol[] {
+  const n = (id: string) => markets.filter((m) => m.protocolId === id).length;
+  return [
+    {
+      id: "uniswap-v3",
+      name: "Uniswap V3",
+      category: "amm",
+      integration: "supported",
+      adapterIds: ["uniswap-v3"],
+      actions: ["swap", "addLiquidity"],
+      contracts: [
+        { address: ADDR.UNI_V3_FACTORY, role: "Factory" },
+        { address: ADDR.UNI_V3_SWAP_ROUTER02, role: "SwapRouter02" },
+        { address: ADDR.UNI_V3_QUOTER_V2, role: "QuoterV2" },
+        { address: ADDR.UNI_V3_POSITION_MANAGER, role: "NonfungiblePositionManager" },
+      ],
+      indexed: { markets: n("uniswap-v3"), notes: ["Tracked pools join two listed tokens (ETH, USDG or a stock token). Pools outside that set are left out."] },
+      metadata: { description: "Concentrated-liquidity AMM. Netrona prices trades with the official quoter, trades through the official router, and handles positions (open, collect, close) through the official position manager.", website: "https://app.uniswap.org", docs: "https://developers.uniswap.org", source: "netrona-curated" },
+    },
+    {
+      id: "morpho-blue",
+      name: "Morpho Blue",
+      category: "lending",
+      integration: "supported",
+      adapterIds: ["morpho-blue"],
+      actions: ["supply"],
+      contracts: [
+        { address: ADDR.MORPHO_BLUE, role: "Morpho" },
+        { address: ADDR.MORPHO_ADAPTIVE_IRM, role: "Adaptive Curve IRM" },
+      ],
+      indexed: { markets: n("morpho-blue"), notes: [`${stats.morphoMarkets} markets exist; tracked ones lend a listed token.`] },
+      metadata: { description: "Isolated lending markets. Netrona lends the loan token for you, and the position sits in Morpho under your address.", website: "https://app.morpho.org", docs: "https://docs.morpho.org", source: "netrona-curated" },
+    },
+    {
+      id: "morpho-vaults",
+      name: "Morpho Vaults V2",
+      category: "vault",
+      integration: "supported",
+      adapterIds: ["erc4626"],
+      actions: ["deposit", "withdraw"],
+      contracts: [{ address: ADDR.MORPHO_VAULT_V2_FACTORY, role: "VaultV2Factory" }],
+      indexed: { markets: n("morpho-vaults"), notes: [`${stats.morphoVaults} vaults come from the factory, each run by its own curator.`] },
+      metadata: { description: "ERC-4626 vaults spreading deposits over Morpho markets, handled by the ERC-4626 plug-in Netrona shares across vaults.", website: "https://app.morpho.org", docs: "https://docs.morpho.org", source: "netrona-curated" },
+    },
+    {
+      id: "uniswap-v4",
+      name: "Uniswap V4",
+      category: "amm",
+      integration: "supported",
+      adapterIds: ["uniswap-v4"],
+      actions: ["swap", "addLiquidity"],
+      contracts: [
+        { address: ADDR.UNI_V4_POOL_MANAGER, role: "PoolManager" },
+        { address: ADDR.UNI_V4_STATE_VIEW, role: "StateView" },
+        { address: ADDR.UNI_V4_QUOTER, role: "V4Quoter" },
+        { address: ADDR.UNI_UNIVERSAL_ROUTER, role: "UniversalRouter" },
+        { address: ADDR.UNI_V4_POSITION_MANAGER, role: "PositionManager" },
+      ],
+      indexed: { markets: n("uniswap-v4"), notes: [`${stats.uniswapV4ListedPools} pools between listed tokens, ${stats.uniswapV4LiquidPools ?? 0} with liquidity. Plans use only pools without hooks and with an LP fee of 1% or less.`] },
+      metadata: { description: "Singleton AMM with hooks. In pools without hooks, Netrona trades through the official Universal Router and handles positions through the official PositionManager.", website: "https://app.uniswap.org", docs: "https://developers.uniswap.org", source: "netrona-curated" },
+    },
+    {
+      id: "weth",
+      name: "Wrapped Ether",
+      category: "wrapper",
+      integration: "supported",
+      adapterIds: [],
+      actions: ["wrap", "unwrap"],
+      contracts: [{ address: ADDR.WETH, role: "WETH9" }],
+      indexed: { markets: 0 },
+      metadata: { description: "ETH in ERC-20 form. When a plan starts or ends in ETH, Netrona wraps or unwraps it along the way.", source: "netrona-curated" },
+    },
+    {
+      id: "stock-tokens",
+      name: "All Robinhood Projects",
+      category: "rwa",
+      integration: "read-only",
+      adapterIds: [],
+      actions: [],
+      contracts: [{ address: ADDR.STOCK_TOKEN_REGISTRY, role: "Stock token registry (beacon)" }],
+      indexed: { markets: 0, notes: [`${CORE_TOKENS.filter((t) => t.kind === "stock").length} stock tokens listed, each confirmed against the registry beacon.`] },
+      metadata: { description: "Stock tokens issued on Robinhood Chain. Any listed pool holding one can trade it, subject to the issuer's eligibility rules.", source: "netrona-curated" },
+    },
+  ];
+}

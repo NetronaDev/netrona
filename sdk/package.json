@@ -1,0 +1,78 @@
+{
+  "name": "@netrona/sdk",
+  "version": "0.1.0",
+  "description": "Netrona SDK: protocol registry, adapters, protocol graph, workflow planner and simulation for Robinhood Chain.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "keywords": [
+    "robinhood-chain",
+    "defi",
+    "composability",
+    "workflow",
+    "viem",
+    "uniswap",
+    "morpho",
+    "erc4626"
+  ],
+  "homepage": "https://netrona-rh.vercel.app/developers",
+  "engines": {
+    "node": ">=20"
+  },
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./registry": "./data/registry.4663.json",
+    "./deployment": "./data/deployment.4663.json",
+    "./registry-testnet": "./data/registry.46630.json",
+    "./deployment-testnet": "./data/deployment.46630.json",
+    "./history": "./data/history.4663.json",
+    "./history-testnet": "./data/history.46630.json"
+  },
+  "files": [
+    "dist",
+    "data/registry.4663.json",
+    "data/deployment.4663.json",
+    "data/registry.46630.json",
+    "data/deployment.46630.json",
+    "README.md",
+    "LICENSE",
+    "data/history.4663.json",
+    "data/history.46630.json"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "main": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js"
+      },
+      "./registry": "./data/registry.4663.json",
+      "./deployment": "./data/deployment.4663.json",
+      "./registry-testnet": "./data/registry.46630.json",
+      "./deployment-testnet": "./data/deployment.46630.json",
+      "./package.json": "./package.json",
+      "./history": "./data/history.4663.json",
+      "./history-testnet": "./data/history.46630.json"
+    }
+  },
+  "scripts": {
+    "build": "tsup",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "prepublishOnly": "pnpm build && pnpm test"
+  },
+  "dependencies": {
+    "viem": "^2.38.0",
+    "zod": "^3.25.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "tsup": "^8.5.1",
+    "typescript": "^5.9.0",
+    "vitest": "^3.2.0"
+  }
+}

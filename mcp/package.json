@@ -1,0 +1,22 @@
+{
+  "name": "@netrona/mcp",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Netrona MCP server: discovery, routes, workflow planning and simulation for AI agents. Prepares transactions, never signs.",
+  "scripts": {
+    "start": "tsx src/server.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.0",
+    "@netrona/sdk": "workspace:*",
+    "viem": "^2.38.0",
+    "zod": "^3.25.0"
+  },
+  "devDependencies": {
+    "tsx": "^4.20.0",
+    "@types/node": "^22.0.0",
+    "typescript": "^5.9.0"
+  }
+}

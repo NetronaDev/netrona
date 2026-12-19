@@ -1,0 +1,89 @@
+import Link from "next/link";
+import { ADDR, IS_TESTNET, explorerAddress, hasContract } from "@netrona/sdk";
+import { GitHubIcon, Wordmark, XIcon } from "./brand";
+import { CHAIN_LOGO } from "./tokens";
+import { short } from "@/lib/format";
+import { deployment } from "@/lib/server/data";
+import { flags, site } from "@/lib/config";
+
+export function Footer() {
+  const d = deployment();
+  const contracts: Array<[string, string]> = d
+    ? [["Netrona router", d.router], ...Object.entries(d.adapters).map(([k, v]) => [`Adapter · ${k}`, v] as [string, string])]
+    : [];
+  const external: Array<[string, string]> = (
+    [
+      ["Uniswap V3 SwapRouter02", ADDR.UNI_V3_SWAP_ROUTER02],
+      ["Morpho Blue", ADDR.MORPHO_BLUE],
+      ["Morpho VaultV2Factory", ADDR.MORPHO_VAULT_V2_FACTORY],
+      ...(IS_TESTNET ? ([["WETH", ADDR.WETH], ["Development dollar (USDG)", ADDR.USDG]] as Array<[string, `0x${string}`]>) : []),
+    ] as Array<[string, `0x${string}`]>
+  ).filter(([, a]) => hasContract(a));
+  return (
+    <footer className="mt-24 border-t border-line bg-bg-deep">
+      <div className="mx-auto grid max-w-[1280px] gap-10 px-4 py-12 sm:px-6 md:grid-cols-[1.3fr_1fr_1fr_1.4fr]">
+        <div className="space-y-3">
+          <Wordmark />
+          <p className="max-w-xs text-[13.5px] text-text-2">{site.tagline}</p>
+          <p className="text-[12.5px] text-text-3">Your funds stay in your wallet, never with this site.</p>
+          <p className="mt-1.5 inline-flex items-center gap-1.5 text-[12.5px] text-text-3">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={CHAIN_LOGO} alt="" width={14} height={14} className="rounded-[3px]" />
+            Running on Robinhood Chain
+          </p>
+          {site.xUrl && (
+            <a href={site.xUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-[13px] text-text-2 hover:text-text">
+              <XIcon size={14} /> Follow on X
+            </a>
+          )}
+          {site.githubUrl && (
+            <a href={site.githubUrl} target="_blank" rel="noreferrer" className="mt-3 flex w-fit items-center gap-1.5 text-[13px] text-text-2 hover:text-text">
+              <GitHubIcon size={14} /> Read the source on GitHub
+            </a>
+          )}
+        </div>
+        <div>
+          <p className="eyebrow mb-3">Make</p>
+          <ul className="space-y-2 text-[13.5px]">
+            <li><Link href="/composer" className="text-text-2 hover:text-text">Plan builder</Link></li>
+            <li><Link href="/composer?templates=1" className="text-text-2 hover:text-text">Starter plans</Link></li>
+            {flags.automation && <li><Link href="/automation" className="text-text-2 hover:text-text">Automation</Link></li>}
+            <li><Link href="/marketplace" className="text-text-2 hover:text-text">Marketplace</Link></li>
+          </ul>
+        </div>
+        <div>
+          <p className="eyebrow mb-3">Look around</p>
+          <ul className="space-y-2 text-[13.5px]">
+            <li><Link href="/explorer" className="text-text-2 hover:text-text">Protocols</Link></li>
+            <li><Link href="/graph" className="text-text-2 hover:text-text">Protocol map</Link></li>
+            <li><Link href="/portfolio" className="text-text-2 hover:text-text">Your positions</Link></li>
+            <li><Link href="/developers" className="text-text-2 hover:text-text">API, SDK and MCP</Link></li>
+            <li><Link href="/docs" className="text-text-2 hover:text-text">Docs</Link></li>
+          </ul>
+        </div>
+        <div>
+          <p className="eyebrow mb-3">On-chain addresses</p>
+          <ul className="space-y-1.5 text-[12.5px]">
+            {contracts.map(([n, a]) => (
+              <li key={a} className="flex justify-between gap-3">
+                <span className="text-text-2">{n}</span>
+                <a className="num text-text hover:text-accent" href={explorerAddress(a)} target="_blank" rel="noreferrer">{short(a)}</a>
+              </li>
+            ))}
+            {external.map(([n, a]) => (
+              <li key={a} className="flex justify-between gap-3">
+                <span className="text-text-3">{n}</span>
+                <a className="num text-text-2 hover:text-accent" href={explorerAddress(a)} target="_blank" rel="noreferrer">{short(a)}</a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+      <div className="border-t border-line">
+        <p className="mx-auto max-w-[1280px] px-4 py-4 text-[12px] text-text-3 sm:px-6">
+          Every protocol here was wired in from its public contracts, without a listing deal.
+        </p>
+      </div>
+    </footer>
+  );
+}

@@ -1,0 +1,308 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { explorerAddress } from "@netrona/sdk";
+import { PageHeader } from "@/components/ui";
+import { Arrow } from "@/components/brand";
+import { deployment } from "@/lib/server/data";
+import { short } from "@/lib/format";
+import { DocsToc } from "@/components/docs-toc";
+import { CopyButton } from "@/components/copy-button";
+
+export const metadata: Metadata = { title: "Docs" };
+
+const SECTIONS: Array<{ id: string; title: string; body: React.ReactNode }> = [
+  {
+    id: "what",
+    title: "The short version",
+    body: (
+      <p>
+        Netrona wires the protocols of Robinhood Chain together. It learns
+        each protocol from its contracts, draws them on one map, and turns a
+        sequence of their actions into transactions for your wallet. Netrona
+        trades, lends and holds nothing itself: a swap happens in the pool, a
+        deposit in the vault, each under the rules and fees of its owner.
+      </p>
+    ),
+  },
+  {
+    id: "discovery",
+    title: "How protocols are found",
+    body: (
+      <>
+        <p>
+          Factory events are the starting point: new Uniswap V3 and V4 pools,
+          new Morpho Blue markets, and vaults from the Morpho vault factory.
+          Netrona keeps every market that touches a listed token and reads its
+          live state.
+        </p>
+        <p>
+          Fresh deployments get a second look for common interfaces (ERC-20,
+          ERC-721, ERC-1155, ERC-4626, proxy slots). When no plug-in can read
+          a contract, it appears as found and offers no actions.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: "families",
+    title: "Copies of known designs",
+    body: (
+      <>
+        <p>
+          Plenty of protocols reuse a design that already exists. Netrona
+          watches pool-creation events from every contract, wired in or not,
+          and puts each new factory through read-only checks. Does the pool
+          answer the calls its design defines? Does it point back to this
+          factory? Does the factory return this pool for its token pair? Is
+          the code fixed, rather than an upgradeable proxy?
+        </p>
+        <p>
+          A factory earns a label only by passing all of them. &quot;Same
+          code&quot; says factory and pool match the Uniswap V3 Netrona
+          already uses once per-pool values are masked. &quot;Compatible&quot;
+          says the behaviour matches while the code differs. A factory that
+          misses a check stays on the list with that check named and no label.
+          These pools can be viewed but not yet used in a plan.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: "graph",
+    title: "Reading the map",
+    body: (
+      <p>
+        Each token is a point on the map. Plug-ins draw wires between them for
+        every market: two for a pool (one each way), a deposit and a withdraw
+        for a vault, a supply for a lending market. A wire counts as ready when
+        a plug-in can build it and its market had liquidity at the indexed
+        block. Wires that fail either test are drawn faintly, and plans never
+        use them.
+      </p>
+    ),
+  },
+  {
+    id: "workflows",
+    title: "What a plan contains",
+    body: (
+      <>
+        <p>
+          A plan is plain JSON tagged <code>netrona.workflow/1</code>. It
+          names the token and amount you start with, splits that amount over
+          up to four branches, and gives each branch up to eight steps: swap,
+          deposit, withdraw, supply, borrow, repay or add liquidity. Triggers,
+          watchers and alerts can be stored in it too; they start working when
+          automation switches on.
+        </p>
+        <p>
+          While you build, each step is checked against its neighbour. A vault
+          has to accept what the previous step hands it, and a lending market
+          has to lend that token. Plans carry no keys and no signatures, so
+          you can export them and pass them around freely.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: "execution",
+    title: "Sending a plan",
+    body: (
+      <>
+        <p>
+          <strong>Step by step.</strong> Your wallet sends every step as a
+          separate transaction to the protocol contract, with no Netrona
+          contract and no Netrona fee in the path. Every transaction carries
+          its own floor on what you receive. A step waits until the one before
+          it is confirmed, and spends only what that step produced, so a
+          shortfall cannot stop it. Should a later step fail, everything before
+          it is already complete and its tokens are in your wallet.
+        </p>
+        <p>
+          <strong>As one transaction.</strong> Once the Netrona router is live
+          on this network, a whole branch can go out as a single transaction
+          that either completes in full or not at all. The router calls only
+          plug-ins on its allowlist, checks what each step returns, and holds
+          no tokens once the transaction ends.
+        </p>
+        <p>
+          You only ever approve the amount a step uses. An unlimited allowance
+          is never requested.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: "simulation",
+    title: "The dry run",
+    body: (
+      <p>
+        Every transaction in your plan is first played from your address on
+        the newest block using <code>eth_simulateV1</code>. You then see each
+        call, its gas, how every balance of yours changes, and any token that
+        would leave for an address the plan never mentions. Signing stays
+        locked until that dry run succeeds. Prices may still shift between the
+        dry run and your transaction landing; the floor on each step is there
+        for exactly that.
+      </p>
+    ),
+  },
+  {
+    id: "fees",
+    title: "What you pay",
+    body: (
+      <p>
+        Protocols keep their own pool, vault and lending fees, and every quote
+        already includes them. Sending step by step adds nothing for Netrona.
+        Sending a branch as one transaction through the Netrona router adds the
+        router fee, which the review shows before you sign and the contract
+        limits to 0.5%.
+      </p>
+    ),
+  },
+  {
+    id: "adapters",
+    title: "Plug-ins",
+    body: (
+      <p>
+        Anyone may write the plug-in for a protocol. A new one starts in the
+        community tier, becomes tested when its fork tests pass against the
+        live contracts, and becomes maintained once the maintainers take on
+        keeping it current. The{" "}
+        <Link href="/developers" className="text-accent hover:text-accent-ink">
+          builders page
+        </Link>{" "}
+        shows how.
+      </p>
+    ),
+  },
+  {
+    id: "neutral",
+    title: "No favourites",
+    body: (
+      <p>
+        Netrona never rates protocols or orders them by preference. Facts read
+        from contracts sit apart from descriptions, and each description names
+        its author. No protocol needs a deal to be wired in. A protocol&apos;s
+        own access rules still apply: if a vault takes deposits only from
+        certain addresses, the dry run says so and Netrona will not find a way
+        around it.
+      </p>
+    ),
+  },
+];
+
+export default function Docs() {
+  const dep = deployment();
+  const toc = [
+    ...SECTIONS.map((s) => ({ id: s.id, title: s.title })),
+    { id: "contracts", title: "Contracts" },
+  ];
+  return (
+    <div className="mx-auto max-w-[1280px] px-4 py-12 sm:px-6">
+      <PageHeader
+        eyebrow="Docs"
+        title="Inside Netrona"
+        lede="What Netrona reads, how it builds a plan, how the plan reaches your wallet, and the lines it does not cross."
+      />
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-x-12 lg:grid-cols-[220px_minmax(0,1fr)]">
+        <DocsToc items={toc} />
+        <div className="max-w-3xl">
+          {SECTIONS.map((s, i) => (
+            <section
+              key={s.id}
+              id={s.id}
+              className="scroll-mt-32 space-y-3 border-b border-line pb-10 pt-2 text-[15px] leading-relaxed text-text-2 first:pt-0 lg:scroll-mt-24 [&_code]:rounded [&_code]:bg-raised [&_code]:px-1 [&_code]:font-mono [&_code]:text-[13px] [&_code]:text-text [&_strong]:text-text [&+section]:pt-10"
+            >
+              <p className="num text-[12px] text-text-3">
+                {String(i + 1).padStart(2, "0")}
+              </p>
+              <h2 className="display text-[28px] text-text sm:text-[32px]">
+                {s.title}
+              </h2>
+              {s.body}
+            </section>
+          ))}
+          <section
+            id="contracts"
+            className="scroll-mt-32 space-y-3 pt-10 text-[15px] text-text-2 lg:scroll-mt-24"
+          >
+            <p className="num text-[12px] text-text-3">
+              {String(SECTIONS.length + 1).padStart(2, "0")}
+            </p>
+            <h2 className="display text-[28px] text-text sm:text-[32px]">
+              Contracts
+            </h2>
+            {dep ? (
+              <ul className="overflow-hidden rounded-xl border border-line bg-card">
+                {[
+                  ["Netrona router", dep.router],
+                  ...Object.entries(dep.adapters).map(([k, v]) => [
+                    `Adapter ${k}`,
+                    v,
+                  ]),
+                ].map(([n, a]) => (
+                  <li
+                    key={a}
+                    className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-2.5 text-[14px] last:border-0"
+                  >
+                    <span className="text-text">{n}</span>
+                    <span className="flex items-center gap-2">
+                      <a
+                        href={explorerAddress(a!)}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="num text-text-2 hover:text-accent"
+                      >
+                        {short(a!, 6)}
+                      </a>
+                      <CopyButton value={a!} />
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p>
+                For now, plans go out step by step to the contracts of each
+                protocol. You will find those addresses in the footer and on
+                every{" "}
+                <Link
+                  href="/explorer"
+                  className="text-accent hover:text-accent-ink"
+                >
+                  protocol page
+                </Link>
+                .
+              </p>
+            )}
+          </section>
+          <div className="mt-12 grid gap-3 sm:grid-cols-2">
+            <Link
+              href="/composer"
+              className="card-link group rounded-xl border border-line bg-card p-4"
+            >
+              <p className="eyebrow">Hands on</p>
+              <p className="mt-1 flex items-center justify-between font-medium">
+                Start a plan{" "}
+                <span className="arrow">
+                  <Arrow size={13} />
+                </span>
+              </p>
+            </Link>
+            <Link
+              href="/developers"
+              className="card-link group rounded-xl border border-line bg-card p-4"
+            >
+              <p className="eyebrow">For code</p>
+              <p className="mt-1 flex items-center justify-between font-medium">
+                API, SDK and MCP{" "}
+                <span className="arrow">
+                  <Arrow size={13} />
+                </span>
+              </p>
+            </Link>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

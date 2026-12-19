@@ -1,0 +1,59 @@
+import project from "../../project.config.json";
+
+/** Product identity. The only source is project.config.json, overridable by env (web3-ship rule). */
+function parseX(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  try {
+    const u = new URL(raw);
+    const host = u.hostname.replace(/^www\./, "");
+    if (host !== "x.com" && host !== "twitter.com") return null;
+    const handle = u.pathname.replace(/\//g, "");
+    return handle ? `https://x.com/${handle}` : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Public source repository: a github.com owner or owner/repo URL over https, anything else hides the link. */
+export function parseGithub(raw: string | null | undefined): string | null {
+  const m = /^https:\/\/(www\.)?github\.com\/([A-Za-z0-9-]{1,39})(\/[A-Za-z0-9._-]{1,100})?\/?$/.exec((raw ?? "").trim());
+  return m ? `https://github.com/${m[2]}${m[3] ?? ""}` : null;
+}
+
+const ca = process.env.NEXT_PUBLIC_PLATFORM_CA_4663 || project.platformTokenCA["4663"];
+
+export const site = {
+  name: project.name,
+  tagline: project.tagline,
+  description: project.description,
+  url: project.site,
+  aliases: project.siteAliases as string[],
+  xUrl: parseX(process.env.NEXT_PUBLIC_X_URL || project.x),
+  githubUrl: parseGithub(process.env.NEXT_PUBLIC_GITHUB_URL || project.github),
+  ticker: project.platformTicker,
+  tokenCA: ca && /^0x[0-9a-fA-F]{40}$/.test(ca) && !/^0x0{40}$/.test(ca) ? (ca as `0x${string}`) : null,
+};
+
+export const flags = {
+  automation: process.env.NEXT_PUBLIC_FEATURE_AUTOMATION === "1",
+  marketplace: process.env.NEXT_PUBLIC_FEATURE_MARKETPLACE === "1",
+  /** Uniswap V4 swaps and V4 liquidity. Off: V4 pools stay listed read only, as before the adapter existed. */
+  uniswapV4: process.env.NEXT_PUBLIC_FEATURE_UNISWAP_V4 === "1",
+  devWallet: process.env.NEXT_PUBLIC_DEV_WALLET === "1",
+  // Post-launch features (all off by default; each shows a Coming soon page until its flag is "1").
+  /** Say it, build it: a plan in words becomes a workflow (needs ANTHROPIC_API_KEY on the server). */
+  sayIt: process.env.NEXT_PUBLIC_FEATURE_SAY_IT === "1",
+  /** Position Guard: Morpho borrow protection (needs NetronaPositionGuard in the deployment file). */
+  positionGuard: process.env.NEXT_PUBLIC_FEATURE_POSITION_GUARD === "1",
+  /** Strategy Vaults: follow a published workflow through an ERC-4626 vault (needs NetronaStrategyFactory and NetronaRegistry). */
+  strategyVaults: process.env.NEXT_PUBLIC_FEATURE_STRATEGY_VAULTS === "1",
+  /** Time Machine: run a workflow against the daily history (no contract needed). */
+  timeMachine: process.env.NEXT_PUBLIC_FEATURE_TIME_MACHINE === "1",
+  /** Yield Rotator: move a vault position to the best curated vault (needs NetronaYieldRotator). */
+  yieldRotator: process.env.NEXT_PUBLIC_FEATURE_YIELD_ROTATOR === "1",
+};
+
+/** X handle without "@", read from the X URL; null until the X URL is set. Feeds the twitter:site meta (G-3). */
+export const xHandle = site.xUrl ? site.xUrl.replace("https://x.com/", "") : null;
+
+export const title = (page?: string) => (page ? `${page} · ${site.name}` : `${site.name} · ${site.tagline}`);

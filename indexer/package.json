@@ -1,0 +1,24 @@
+{
+  "name": "@netrona/indexer",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "discover": "tsx src/discover.ts",
+    "discover:testnet": "tsx src/discover-testnet.ts",
+    "curate": "tsx src/curate.ts",
+    "watch": "tsx src/discover.ts --watch",
+    "keeper": "tsx src/keeper.ts",
+    "keeper:testnet": "tsx src/keeper-testnet.ts",
+    "history": "tsx src/history.ts"
+  },
+  "dependencies": {
+    "@netrona/sdk": "workspace:*",
+    "viem": "^2.38.0"
+  },
+  "devDependencies": {
+    "tsx": "^4.20.0",
+    "@types/node": "^22.0.0",
+    "typescript": "^5.9.0"
+  }
+}

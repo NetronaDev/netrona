@@ -1,0 +1,59 @@
+# Money invariants
+
+These hold for every code path. Each one has a test; the test name is in brackets.
+
+## NetronaRouter (atomic mode)
+1. **No custody.** After `execute` returns, the router's balance of every token it touched equals its balance before the call. Leftovers go to the caller (input token) or the recipient (everything else). [`testFuzz_conservation`, `test_partialAdapterRefundsUnspentInput`, `test_donatedDustIsNotPaidOut`]
+2. **Allowlisted adapters only.** A step whose adapter is not on the allowlist reverts with `UnknownAdapter`. The router never calls an address taken from calldata otherwise. [`test_revert_unknownAdapter`, `test_revert_disabledAdapter`, `test_revert_adapterCalledDirectly`]
+3. **Chain continuity.** Step *i*'s `tokenIn` equals step *i-1*'s `tokenOut`; the first step takes the plan's input (WETH for ETH). A terminal step (tokenOut = 0, e.g. Morpho supply) must be last. [`test_revert_brokenChain`, `test_revert_firstStepMustUsePlanInput`, `test_revert_terminalStepNotLast`, `test_revert_tooManySteps`]
+4. **Output is measured, not trusted.** Each step's output is the router's balance delta, never the adapter's return value. A lying adapter cannot inflate it. [`test_revert_lyingAdapterCaughtByBalanceCheck`]
+5. **Minimums.** Every step checks `out >= minOut` (`StepSlippage`), and the final output checks `minFinalOut` (`FinalSlippage`). [`test_revert_stepSlippage`, `test_revert_finalSlippage`]
+6. **Deadline.** `block.timestamp > deadline` reverts `Expired`. [`test_revert_expired`]
+7. **Exact input.** The router pulls exactly `amountIn` and checks the received delta; fee-on-transfer tokens revert `TransferAmountMismatch`. ETH input requires `msg.value == amountIn`. [`test_revert_feeOnTransferInput`, `test_revert_ethAmountMismatch`, `test_revert_ethWithWrongToken`]
+8. **Fee.** `feeBps <= 50` (0.5%) is enforced in `setFee`. The fee is taken from the input before the first step and sent to `feeRecipient`; it is shown in the plan before signing. [`test_feeCap`, `test_swapThenDepositIntoVault`, `test_nativeEthInViaSwapToMorphoSupply`]
+9. **Reentrancy.** `execute` is `nonReentrant`; an adapter re-entering reverts. [`test_revert_reentrancy`]
+10. **Pause.** `pause()` stops `execute`; the planner then falls back to stepwise execution, which uses no Netrona contract. [`test_revert_paused`]
+11. **Ownership.** Two-step transfer (`Ownable2Step`). Mainnet owner is a Safe multisig. [`test_ownershipTwoStep`, `test_onlyOwnerAdmin`]
+12. **ETH.** `receive()` accepts ETH only from WETH (unwrap). [`test_revert_directEthTransfer`]
+
+## Adapters
+13. Each adapter only calls its protocol's official contracts (addresses fixed at deploy, checked for code in `Deploy.s.sol`) and refuses a market that does not fit. [`test_revert_noPool`, `test_revert_vaultAssetMismatch`, `test_revert_morphoLoanTokenMismatch`; fork: `test_fork_*`]
+14. Approvals to the protocol are exact and cleared after the call (`_approveExact` / `_clearApproval`).
+15. Outputs are sent to the router, never kept.
+
+## Planner and site (stepwise mode)
+16. Every swap transaction carries its own minimum (`amountOutMinimum`), derived from a fresh on-chain quote and the user's slippage.
+17. Each later step spends only the previous step's guaranteed minimum, so no step can fail for lack of balance. Anything received above the minimum stays in the user's wallet.
+18. Transactions are sent one at a time; the next is sent only after the previous receipt is `success` (checkpoint).
+19. Approvals are exact amounts for that step.
+20. The sign button stays off until the simulation of every transaction from the user's address passes and shows no transfer out of the wallet to an address the plan does not name. The only unnamed destination allowed is the zero address for the share token of a vault the plan withdraws from (the redeem burn). Tested in `sdk/test/simulate.test.ts`.
+21. A quote older than 3 minutes must be refreshed before signing.
+22. Markets with no liquidity at the indexed block are theoretical edges; the router never routes through them automatically.
+
+## Borrow and repay (Morpho Blue, step by step only)
+23. Borrow and repay never go through the router; the user calls Morpho directly, so no authorization is granted to any contract. The planner forces step-by-step mode when a workflow holds them.
+24. Borrow: the collateral approval is exact and spent by `supplyCollateral`; the borrow amount is computed from the live oracle price, existing collateral and debt (`borrowFor`), at most the chosen share of the liquidation LTV (default 50%, warning above 80%), and never more than the market's free liquidity. [`borrowFor` tests in `sdk/test/core.test.ts`]
+25. Repay in full repays by shares, so no dust debt is left; its approval is the debt plus 0.1% for interest that accrues before the block, and a final transaction sets the Morpho allowance back to zero. A partial repay repays by assets with an exact approval. Rehearsed on a mainnet fork 2026-11-28: borrow shares 0 and allowance 0 afterwards.
+
+## NetronaAutomation
+26. A run can only execute the route the owner signed: `run` checks the hash of the steps. [`test_rejectsAnyOtherRoute`, `test_createChecksTheRoute`]
+27. The output always goes to the rule's owner; the caller gets nothing. [`test_runsOnScheduleAndPaysTheOwner`]
+28. Each run pulls exactly `amountPerRun` from the owner, at most `maxRuns` times, never before `lastRun + interval` and never after `expiry`. [`test_runsOnScheduleAndPaysTheOwner`, `test_expiryStopsRuns`]
+29. A route that returns a token must have a minimum per run; a run below it reverts. [`test_priceFloorBlocksABadRun`, `test_swapRouteRespectsTheFloor`]
+30. After every run the automation contract holds nothing and its router approval is zero. [`testFuzz_runNeverLeavesFunds`]
+31. The owner can cancel at any time, also while the contract is paused; the site also sets the remaining allowance back to zero. [`test_ownerCancelsEvenWhenPaused`]
+32. The budget approval is exactly amount per run times runs. Without allowance or balance a run reverts and changes nothing. [`test_noAllowanceMeansNoRun`]
+
+## NetronaRegistry
+33. Listing is permissionless and grants no execution right; only the router allow-list does. Spec size and protocol id format are capped. Only the author withdraws a workflow; only the owner sets a tier. [`test_publishForkAndWithdraw`, `test_publishLimits`, `test_adapterTiers`, `test_adapterChecks`]
+34. The site shows a published workflow only after it validates against the current registry; otherwise it is listed as hidden with the reason.
+
+## Uniswap V4 adapter (atomic)
+35. Only hook-free pools: a PoolKey with a hooks address reverts `HookedPool`; the pool must hold the router's token in the asked direction (`WrongPool`). The planner also skips pools with an LP fee above 1% or no liquidity (`v4Blocker`). [`test_fork_v4RefusesHookedPoolsAndOutsiders`]
+36. `unlockCallback` accepts only the PoolManager; ETH is accepted only from WETH and the PoolManager. The adapter settles exactly the input, takes the output, wraps native ETH back to WETH and sends everything to the router; it ends with no balance. [`test_fork_usdgToAaplViaUniswapV4`]
+
+## Liquidity (Uniswap V3 and V4, step by step only)
+37. Adding liquidity never goes through the router; the position NFT is minted straight to the user. The planner forces step by step mode.
+38. A zap swaps only the share the chosen range needs, on the same pool, with its own minimum; the mint spends the swap's minimum, not its quote, and carries minimum amounts (V3 `amount0Min`/`amount1Min`) or a minimum liquidity computed at the slippage bound (V4). Anything left over stays in the user's wallet.
+39. Approvals are exact: to the Position Manager (V3), or to Permit2 plus a Permit2 allowance for one spender with a 30 minute expiry (V4, Universal Router). A leftover allowance can only be spent by a call the owner signs, because both managers pull from `msg.sender` only.
+40. Collect, withdraw and close are built from a fresh read of the position, sent only by its owner, with minimum amounts from the user's slippage, and simulated from the owner before signing. Closing burns the NFT after taking everything.

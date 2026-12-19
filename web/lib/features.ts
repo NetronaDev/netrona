@@ -1,0 +1,92 @@
+import { flags } from "./config";
+
+/**
+ * The five post-launch features. One list feeds the home "Coming soon" section, the /soon page, the nav and each
+ * feature's own page, so turning a flag on moves the feature from "Coming soon" to "New" everywhere at once.
+ */
+export type FeatureId = "say" | "guard" | "strategies" | "timeMachine" | "rotator";
+
+export type Feature = {
+  id: FeatureId;
+  name: string;
+  href: string;
+  /** NEXT_PUBLIC_FEATURE_* variable that switches it on */
+  flag: string;
+  live: boolean;
+  /** one line that sells it */
+  pitch: string;
+  /** three facts for the Coming soon page */
+  facts: [string, string][];
+};
+
+export const FEATURES: Feature[] = [
+  {
+    id: "say",
+    name: "Say it, build it",
+    href: "/say",
+    flag: "NEXT_PUBLIC_FEATURE_SAY_IT",
+    live: flags.sayIt,
+    pitch: "Describe the move you want in a sentence. Netrona drafts the plan; you check it, dry-run it and sign it.",
+    facts: [
+      ["Listed pieces only", "Drafts are built from listed tokens and curated vaults alone. Ask for something else and you get a refusal that says why."],
+      ["Same checks as hand-built", "A drafted plan faces exactly the checks and dry run a plan you assemble yourself would."],
+      ["Words in, nothing else", "The sentence is all that gets read. Your address, balances and positions are never sent."],
+    ],
+  },
+  {
+    id: "guard",
+    name: "Position Guard",
+    href: "/guard",
+    flag: "NEXT_PUBLIC_FEATURE_POSITION_GUARD",
+    live: flags.positionGuard,
+    pitch: "Shield a Morpho loan from liquidation. Once its LTV hits your trigger, collateral goes in or debt comes down until it is back at your target.",
+    facts: [
+      ["Limits you sign", "Trigger, target, a cap per run and an overall budget all come from you, and the contract stays inside them."],
+      ["Sized by Morpho data", "How much to add or repay is worked out from Morpho's own state and oracle, never picked by a person."],
+      ["Pauses on old prices", "Attach a price feed, and runs are held back whenever its last update is older than you allow."],
+    ],
+  },
+  {
+    id: "strategies",
+    name: "Strategy Vaults",
+    href: "/strategies",
+    flag: "NEXT_PUBLIC_FEATURE_STRATEGY_VAULTS",
+    live: flags.strategyVaults,
+    pitch: "Put money behind someone's published plan in a single deposit. The author's share of gains is fixed at 20% or less and visible before you join.",
+    facts: [
+      ["Locked recipe", "Where the money goes, and in what split, is decided when the vault is created. It cannot be sent elsewhere later."],
+      ["Paid from gains", "The author earns only on gains past the highest share price reached, never on deposits, and that rate can only be lowered."],
+      ["Exit whenever", "Redeem shares and your slice of every holding lands in your wallet."],
+    ],
+  },
+  {
+    id: "timeMachine",
+    name: "Time Machine",
+    href: "/time-machine",
+    flag: "NEXT_PUBLIC_FEATURE_TIME_MACHINE",
+    live: flags.timeMachine,
+    pitch: "Replay a plan over recent weeks on Robinhood Chain and compare it with just holding.",
+    facts: [
+      ["Daily points from chain", "Each day gets one price for every vault share and token, taken from events on the chain itself."],
+      ["Costs taken first", "Pool fees, price impact and the Netrona fee come off before the first point is drawn."],
+      ["Assumptions spelled out", "Beside each chart sits the full list of what that replay assumes."],
+    ],
+  },
+  {
+    id: "rotator",
+    name: "Yield Rotator",
+    href: "/rotator",
+    flag: "NEXT_PUBLIC_FEATURE_YIELD_ROTATOR",
+    live: flags.yieldRotator,
+    pitch: "Let a vault position hop to whichever curated vault pays more, but only when the difference clears the bar you set.",
+    facts: [
+      ["Within the curated list", "Hops stay among curated vaults holding the same asset. Moving out of a vault that left the list is always possible."],
+      ["Rates checked on chain", "Share prices recorded a day or more apart are compared, so no single block can stage a fake rate."],
+      ["Your rules for timing", "A hop waits for gas under your limit and for your cooldown to pass, and stops after your end date."],
+    ],
+  },
+];
+
+export const feature = (id: FeatureId) => FEATURES.find((f) => f.id === id)!;
+export const anyLive = FEATURES.some((f) => f.live);
+export const allLive = FEATURES.every((f) => f.live);

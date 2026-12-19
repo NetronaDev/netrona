@@ -1,0 +1,17 @@
+{
+  "name": "Netrona",
+  "tagline": "Robinhood Chain protocols, wired together.",
+  "description": "Wire swaps, vault deposits and lending on Robinhood Chain into one plan, rehearse it on the newest block, and sign it in your own wallet.",
+  "platformTicker": "",
+  "x": null,
+  "site": "https://netrona.vercel.app",
+  "siteAliases": [
+    "https://netrona-rh.vercel.app",
+    "https://nexora-rh.vercel.app"
+  ],
+  "github": "https://github.com/NetronaDev/netrona",
+  "platformTokenCA": {
+    "4663": null
+  },
+  "note": "Only place for name, tagline, ticker, X URL, site and platform token CA. Env vars NEXT_PUBLIC_X_URL and NEXT_PUBLIC_PLATFORM_CA_4663 override. Ticker is empty until the owner picks one (O5); x stays null until the owner gives the handle (O2)."
+}

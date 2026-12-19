@@ -1,0 +1,15 @@
+{
+  "chainId": 46630,
+  "note": "Deployed on 2026-12 from the code before the Netrona rename, so the explorer shows the old contract names: router NexoraRouter, registry NexoraRegistry, automation NexoraAutomation; adapters keep their names. Their ABIs are the same as NetronaRouter, NetronaRegistry and NetronaAutomation.",
+  "erc4626Adapter": "0xcDf3249d213Ea4629097ed7Bf39574F853F5c07c",
+  "feeRecipient": "0xa937E5801841d68790F3E4D32AB4da9D789CEa9F",
+  "owner": "0xa937E5801841d68790F3E4D32AB4da9D789CEa9F",
+  "router": "0x3c1269aa2285368cfc98ef3c29A08C16981f30b9",
+  "testDollar": "0x2c800Ef9AF45cEd878cE15c8a51FE710CDc69A97",
+  "testVault": "0xAc3bF77a04854fCd1915CB58c1dbE958B548A0FF",
+  "weth": "0x7943e237c7F95DA44E0301572D358911207852Fa",
+  "registry": "0xFb912a71b4446FD959A9D9E2301E28Bb9EE7cD04",
+  "registryBlock": 158744995,
+  "automation": "0xaBeaea2602AeeAD9b864529DF5F7aa18eff94fa0",
+  "automationBlock": 158745000
+}

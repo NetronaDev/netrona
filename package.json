@@ -1,0 +1,30 @@
+{
+  "name": "netrona",
+  "private": true,
+  "packageManager": "pnpm@10.12.1",
+  "scripts": {
+    "rpc:proxy": "node scripts/rpc-proxy.mjs",
+    "discover": "pnpm --filter @netrona/indexer discover",
+    "discover:testnet": "pnpm --filter @netrona/indexer discover:testnet",
+    "curate": "pnpm --filter @netrona/indexer curate",
+    "history": "pnpm --filter @netrona/indexer history",
+    "index:watch": "pnpm --filter @netrona/indexer watch",
+    "keeper": "pnpm --filter @netrona/indexer keeper",
+    "keeper:testnet": "pnpm --filter @netrona/indexer keeper:testnet",
+    "test": "pnpm --filter @netrona/sdk test && pnpm --filter web test && cd contracts && forge test",
+    "test:fork": "cd contracts && forge test --match-contract ForkTest -vv",
+    "dev": "pnpm --filter web dev",
+    "build": "pnpm --filter web build",
+    "mcp": "pnpm --filter @netrona/mcp start",
+    "check:colors": "node scripts/check-colors.mjs",
+    "check:canonical": "node scripts/check-canonical.mjs"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "esbuild",
+      "sharp",
+      "@tailwindcss/oxide",
+      "unrs-resolver"
+    ]
+  }
+}

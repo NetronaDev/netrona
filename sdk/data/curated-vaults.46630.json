@@ -1,0 +1,16 @@
+{
+  "chainId": 46630,
+  "checkedAt": "2026-12-16T04:43:10.000Z",
+  "checkedBlock": 165662831,
+  "criteria": {
+    "testKit": "the Netrona test kit vault only"
+  },
+  "vaults": [
+    {
+      "address": "0xAc3bF77a04854fCd1915CB58c1dbE958B548A0FF",
+      "name": "Netrona test kit vault",
+      "curator": "Netrona test kit"
+    }
+  ],
+  "rejected": []
+}

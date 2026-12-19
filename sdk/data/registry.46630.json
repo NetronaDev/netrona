@@ -1,0 +1,83 @@
+{
+  "chainId": 46630,
+  "generatedAt": "2026-11-28T07:04:57.603Z",
+  "block": 158736834,
+  "protocols": [
+    {
+      "id": "test-vaults",
+      "name": "Netrona Test Vaults",
+      "category": "vault",
+      "integration": "supported",
+      "adapterIds": [
+        "erc4626"
+      ],
+      "actions": [
+        "deposit",
+        "withdraw"
+      ],
+      "contracts": [
+        {
+          "address": "0xAc3bF77a04854fCd1915CB58c1dbE958B548A0FF",
+          "role": "ERC-4626 vault"
+        }
+      ],
+      "indexed": {
+        "markets": 1
+      },
+      "metadata": {
+        "description": "Plain ERC-4626 vaults on the development dollar, handled by the ERC-4626 plug-in Netrona shares across vaults.",
+        "source": "netrona-curated"
+      }
+    },
+    {
+      "id": "weth",
+      "name": "Wrapped Ether",
+      "category": "wrapper",
+      "integration": "supported",
+      "adapterIds": [],
+      "actions": [
+        "wrap",
+        "unwrap"
+      ],
+      "contracts": [
+        {
+          "address": "0x7943e237c7F95DA44E0301572D358911207852Fa",
+          "role": "WETH9"
+        }
+      ],
+      "indexed": {
+        "markets": 0
+      },
+      "metadata": {
+        "description": "ETH in ERC-20 form. When a plan starts or ends in ETH, Netrona wraps or unwraps it along the way.",
+        "source": "netrona-curated"
+      }
+    }
+  ],
+  "markets": [
+    {
+      "id": "0xAc3bF77a04854fCd1915CB58c1dbE958B548A0FF",
+      "protocolId": "test-vaults",
+      "kind": "erc4626-vault",
+      "address": "0xAc3bF77a04854fCd1915CB58c1dbE958B548A0FF",
+      "tokens": [
+        "0x2c800Ef9AF45cEd878cE15c8a51FE710CDc69A97"
+      ],
+      "shareToken": "0xAc3bF77a04854fCd1915CB58c1dbE958B548A0FF",
+      "name": "Netrona Test Vault",
+      "symbol": "ntvUSDG",
+      "decimals": 18,
+      "params": {
+        "standard": "erc4626",
+        "family": "netrona-test-vault"
+      },
+      "state": {
+        "totalAssets": "100000000"
+      }
+    }
+  ],
+  "discovered": [],
+  "stats": {
+    "testVaults": 1
+  }
+}

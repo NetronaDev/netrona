@@ -1,0 +1,564 @@
+{
+  "chainId": 4663,
+  "checkedAt": "2026-12-16T04:41:34.000Z",
+  "checkedBlock": 139228735,
+  "criteria": {
+    "knownCurator": "named in Morpho's curator registry and equal to the vault's curator() on chain",
+    "minAgeDays": 7,
+    "minTvlUsd": 10000,
+    "nonZeroTimelock": [
+      "addAdapter(address)",
+      "increaseAbsoluteCap(bytes,uint256)",
+      "increaseRelativeCap(bytes,uint256)"
+    ]
+  },
+  "source": "api.morpho.org curator registry + chain reads",
+  "vaults": [
+    {
+      "address": "0xBeEff033F34C046626B8D0A041844C5d1A5409dd",
+      "name": "Steakhouse USDG",
+      "curator": "Steakhouse Financial",
+      "curatorAddress": "0x9023FBD6A08C666491A2d1648737E400cF42D2Fb",
+      "createdBlock": 22721,
+      "ageDays": 200,
+      "tvlUsd": 573629372,
+      "tvlSource": "totalAssets() on chain, dollar stablecoin 1:1",
+      "timelockSeconds": {
+        "addAdapter": 604800,
+        "increaseAbsoluteCap": 604800,
+        "increaseRelativeCap": 604800
+      }
+    },
+    {
+      "address": "0xd0dACE70434fF7567b108B5a8c2a36C150C830FE",
+      "name": "Galaxy USDG RH Stock Tokens",
+      "curator": "Galaxy Curation",
+      "curatorAddress": "0xA13094eCEd689b7419BAbA12851374424c1486f1",
+      "createdBlock": 66593375,
+      "ageDays": 88,
+      "tvlUsd": 98402,
+      "tvlSource": "totalAssets() on chain, dollar stablecoin 1:1",
+      "timelockSeconds": {
+        "addAdapter": 604800,
+        "increaseAbsoluteCap": 604800,
+        "increaseRelativeCap": 604800
+      }
+    },
+    {
+      "address": "0x8c258F25fc6fBe3f01ccC828E2C3840A46a4a9A2",
+      "name": "Yearn Stonk USDG",
+      "curator": "Yearn",
+      "curatorAddress": "0x90D0f26025571295D18a6c041E47450B81886B51",
+      "createdBlock": 72392181,
+      "ageDays": 81,
+      "tvlUsd": 208341,
+      "tvlSource": "totalAssets() on chain, dollar stablecoin 1:1",
+      "timelockSeconds": {
+        "addAdapter": 259200,
+        "increaseAbsoluteCap": 259200,
+        "increaseRelativeCap": 259200
+      }
+    },
+    {
+      "address": "0x9e3a02c5b5AF0844E3DcD62c388db6cb89E7aACE",
+      "name": "MEV Capital USDG",
+      "curator": "MEV Capital",
+      "curatorAddress": "0x1B6EaFf09bE2c263B9848708DD08809C44AF09EE",
+      "createdBlock": 78089022,
+      "ageDays": 74,
+      "tvlUsd": 51586,
+      "tvlSource": "totalAssets() on chain, dollar stablecoin 1:1",
+      "timelockSeconds": {
+        "addAdapter": 604800,
+        "increaseAbsoluteCap": 604800,
+        "increaseRelativeCap": 604800
+      }
+    }
+  ],
+  "rejected": [
+    {
+      "address": "0xBEEfF0dB1d6c020E525c09Af1a4e6Fba94190c2f",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0x1a0F7B02093065F783aa63f72006Eb97cd73A3c7",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0xbeEfFF136E3684273e6aA75A1669B784B373A4FD",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0xBEEff039907422219Fb367e525954DDC092854d9",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0xCf14cAF9D30d7ABf8738Ea8FCeec27Ed0506d6C3",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0x1b8E79Ff8E9f3cDE068223bc3FB0098c376618E6",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0xd4758A91443D321787Db1a147bf9dAF8a9E9f81F",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0xbEeFF0fb1Dc19344A87b8479dAb60A2e16160737",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0xA2e7F2Fa795cd6fDdBf913848A5D642e0434035F",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0xD71AED1F34383e4BEF0CD37281A8425A8B4cFA05",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0x1439B925Fc414c404d6d7D70B48eF0a15D00fC7A",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0x37788ff0c1d4e45A7FE06BC7e71e0cc00121d0A8",
+      "reason": "Assets about 2,576 USD, below 10,000"
+    },
+    {
+      "address": "0x1950BA61F8d523Fe75fA32B2a71150b7cfd6F160",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0xDF06045aBAE69d6e73a7F0197FED917032d22194",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0x75999324313103e54540dC040050fc823E0EF4EF",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0xD8722375c8F54C3730212CDA3cdD8EEe722E3EE4",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0x5C8CD8026f29f446f8b268990a8ac48085ba5327",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0x6e9aB95ce03040350D3035c30447E89E9Bf909C9",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0x47Ee7d30Dd5Ef6D5719b9eC14cb08fd8E61582AE",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0x30B77eA564eBfE425fBcb20bFFeFE604394940Cd",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0xB97a135C344862bbacbB585A3B0Db051698CF905",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0x5FE15021a7C0Ff4A9965b400E474f616451BA128",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0xf8f8654A26bfe134ee290d0b6a749Ba45F03a104",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0x8046118a5B0D1BCBcbd4d5f2C9AA9eecC5bf771d",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0xa62622357E7b82Bad30Ba92e7912Bf4F45d369cA",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0x3C8aB25826FbbA1389B6d4E00b6c6D167B95D119",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0x3537A4d0d3C3B581945C203A7182E6351098A1BA",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0x767c349caf97C1D269d78fD41F85d5bb9D9724cf",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0x026df18fbd2A7639089D0a16293383ec687A5Ca1",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0x65dC90cd3a0BCDE967c8AE6019d6790b616E78F7",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0xe129D4Cb2d454C4ACFAc909d1576453A9b835f61",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0x2007B597b730546eb885aD7b589bEE2f5dc07052",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0x2667F32EeA12ea1e55fCD22708037c079cAc4139",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0x51043c2F2155aB547F9497EAf655EC6ccC54e59F",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0x8C0432175FA40E84a52E9b9828303aB68bb5e613",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0x70189D5Ed17d1d5807F4cA424224e1d1E6968f50",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0x58be68Dd30D1fFB8A9faDbe48F279F88b18E4Ad8",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0x19d55f7FE2d3962796F5825CbDae2dd493Be0986",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0x338b2f252dae1deb00Afb700128e592a19F8918c",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0x002E0d4D1c23c4E5186b782A058567f21828C705",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0xCBB61788fB5A1969C93A222B1a12E4D1A50c6d99",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0x6075DC704da5dCF0eC017DA6e0357f3d5a16c1f8",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0x99347d5F70D3838763f6Bddcf80304C8aa953B57",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0x05F0D3567ACA6f85a354Ba17c4AeF481d8b50840",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0xcf3a65a3b54241577881FAa7003E4335247F3FB2",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0xaED8B69FBd85aB131fAbC9312D9E0BD7A08fd5Be",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0x2a9a8c04440A8998a9c1506b82D227250C67B346",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0xe2b27f8A96778f3D6C243687A73FC9836621E5eC",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0xEA9C8BBEc3680c481100668410702564F468E6fb",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0x6c11450999abc0Da442cFfF54D95E6e0bC79Ac8c",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0x2F060738622B1f3e057BDA0c668e968995279753",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0x75E4b452cA04d3c189A7112aC3215766E1feD03c",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0x0CbD99bC1793B4ebdB41B3875e9F3914B00a750E",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0xedd76EEbdc6B85DF636AE7c8b5426c6943651240",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0x9F5433DCf731c37DDf74534ff4F41c32ECd97ED3",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0x2bB5809017F67De2b20E30244E07e3F5BAADD413",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0xec23dD953CF250b30c8039C0AB0d1f9CA11fbFE7",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0xa75B67C47111aBA6b15c1B5bA10107063d6D6738",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0xDB1403593D06a167A0Ffd80E93B95F6eFD7B38C7",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0x817A350cC19138d1C8c805095DA0Ef9581084EB6",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0x653c7102D4c4d76ab83e6Bd26c8780F3B125C700",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0x564c7e1F23338D031806631f2C1ba3061e4280F0",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0xE481AEF54Baa918459a8EeC229dc571CA6614f69",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0xb7D519352aa0f2a90039442A67DeE021Da11ca55",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0x758f00731943aA88e8C7fB709e0B727903B4F833",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0xC3ED4a5A7dB4102F4Ed37Af26ef0d3f21e2360c1",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0xbAD8A97dA1050092d6a14194D53E72D407D6cc17",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0x508E23274C39C60c345e35B1f0188bE180717CB9",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0x60b3d353E7e5bD12ED4Ea2589C11B5603dd4c988",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0x2B74f8F2b76cd4e97265BC37FB2578a04B8437e9",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0x7BA71BCCeCb12860aE7E141B6b6F1f8B96d31257",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0xFE9419E70e5481F7a2dDddc18f856b09b3687B27",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0x1261210E19052157fCe2064D9aa9A2140Bd89791",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0x328461fB01F54C2Ab73909EA947c583d0dC24C3d",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0xF8e0ab443098c0738489B5BAFFbd32A1341F2289",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0x64882337fF4096F34a4Ac2893095ae084268909D",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0x4e9323483B9A7940f1E8E82bEe1367148a2DAf03",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0x0c7E1513743f23344D4cF72944cbc09d739C8F82",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0xeC2d57d562D1b105F21D32C97022adf62bdb0C88",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0x147fCD234822F880DE3Cffa0CC320da8C77a506e",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0x982970d8906e411bF8eb210451e153558160682a",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0x95bd0b31cEAe4F13F39A8eedbBDed5e41E7196F3",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0xacE108B6E3C1aBAbe3D024aDAc0c8a6b992bC1fa",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0xBdb4e56fA8B485d438b484f2e78198a26C8aeE40",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0x7cF4Bcac4e27d624e1274Ce356FE93986209Ee67",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0x9B55684c759b58FD42A352ce9943027069Aac618",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0x9B7703dC4C0c48896cA07c78d1EE434788079495",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0x24Fe7bCAEB75bC2202A42ECD48a177a27782c64a",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0xf0731B1022ABD1e3f543Cfd837C7eBA42ED60E4f",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0x8032C80a7817a3C4C401b096515B27b2CedA4e71",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0x35F5c4BBF31363ed422d5346bF62BD26b1eE43dB",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0xFFf57098678DdE39705Dc707879613c385f9Cc3B",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0xEBdFB33a2F2F302DD72d0660181a24194D1c35F6",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0x8784a35a37caa760B4081A660F7178f598505922",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0x54Bc097643BB9fd4ab004f11859893655529E954",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0x21e3c463E5aC5CB8692F303e5a088C5Bf7069947",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0xa81F0C979A75F3f5DAd9b73FF50fF7e7a4296376",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0xF5BD0745689ABe6170116FEEAbbFa2775De71f14",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0xE201f66F7f066Cf2Bb9bf6140209763B041C8273",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0xc34438c442fc85ADf9Dc3f8271c34c956ad3D801",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0xd1F7f540054ca98B398cD0e80e3CC3b9854549c0",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0x036F8DecF971166434F845cb3FCB75F4e315907F",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0xb23E9f6455A3cB200F1690db3B7f2cD7F3841bd0",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0xFf8D3A4033A8cA68D20e9aa945F28e336eA56f4b",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0xceE31849648C23D1e0Db9Dda29303af0Fa3B9175",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0x2789CbB312592c02ED72f1B1fd2A254D1357EF21",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0xd94b10E899B277a9C1e9E48C2a91E1a32eC57e2E",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0xeFfA4Eb0c8e5eec7e9A20008c6E0000c31A936fd",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0xBe84709a67b0B56731E4A6fE3DfB77448B0DA8A9",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0x7C32cA0F62251d611c0f219694f1221c110aa78B",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0xCE90646D3273ae4fC28d83A7fE09C1Ce30ab1b97",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0x264ca485deB51cE8CA140BB8751f91E31d3c1fE3",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0x6c566bC39B56CA5E2E6c3894a2771efC5A6837a6",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0x13722F8A723319487985c57139d69F81265b3900",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0x95905C0970B82b8d5cA32364EF18665a9830BA09",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0xD63E973D00AEa4E4b8D2A229DB23071919a19f7C",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0x2bF6609399b46294e79fd72Ff785fEDc35bdF0A8",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0x06b8cA1cb2675bf7f23055c69bA7Aa01dd561BEC",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0xBF5136f1f3b674Fa8C00214a793c6950f9251ab0",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0x233A284B7bEf0b4e01DdD79E76771de40D151fE4",
+      "reason": "Curator not named in Morpho's curator registry"
+    },
+    {
+      "address": "0x53B904C77199e49362a5EE58EE6EC783b1e0612d",
+      "reason": "Curator not named in Morpho's curator registry"
+    }
+  ]
+}
