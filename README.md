@@ -1,10 +1,14 @@
 # Netrona
 
+<a href="https://netrona.me"><img src="assets/netrona-banner.png" alt="Netrona. Wire Robinhood Chain into one plan." width="100%"></a>
+
 Protocol wiring for Robinhood Chain (4663). Netrona discovers protocols from their factory contracts, links their
 markets into one graph, and turns a chain of actions (swap, deposit, withdraw, supply) into a plan that is quoted,
 rehearsed on the newest block and then signed in the user's own wallet.
 
-Live at [netrona.me](https://netrona.me).
+Live at [netrona.me](https://netrona.me). The deployed sources are also published on their own in
+[NetronaDev/contracts](https://github.com/NetronaDev/contracts), and [NetronaDev/verify](https://github.com/NetronaDev/verify)
+checks the live deployment from the chain.
 
 ## Layout
 
