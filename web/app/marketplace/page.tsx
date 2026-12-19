@@ -5,7 +5,10 @@ import { MarketplaceView } from "@/components/marketplace-view";
 import { flags } from "@/lib/config";
 import { deployment } from "@/lib/server/data";
 
-export const metadata: Metadata = { title: "Workflow marketplace" };
+export const metadata: Metadata = {
+  title: "Workflow marketplace",
+  description: "Netrona workflows published on chain to NetronaRegistry on Robinhood Chain. Load one in the composer, change it, simulate it with eth_simulateV1 and send it from your own wallet.",
+};
 
 export default function Marketplace() {
   const live = flags.marketplace && !!deployment()?.registry;
@@ -14,7 +17,7 @@ export default function Marketplace() {
       <PageHeader
         eyebrow="Workflow marketplace"
         title="Plans from other builders"
-        lede="A plan is a small JSON file that travels well. Its author posts it on chain, and anyone can load it, tweak it and send it from their own wallet."
+        lede="A plan is a netrona.workflow/1 JSON spec with no keys and no signatures. Its author publishes it on chain to NetronaRegistry, and anyone can load it, change it and send it from their own wallet."
       />
       {live ? (
         <MarketplaceView />

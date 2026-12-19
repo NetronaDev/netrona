@@ -106,7 +106,9 @@ const SECTIONS: Array<{ id: string; title: string; body: React.ReactNode }> = [
           While you build, each step is checked against its neighbour. A vault
           has to accept what the previous step hands it, and a lending market
           has to lend that token. Plans carry no keys and no signatures, so
-          you can export them and pass them around freely.
+          you can export them and pass them around freely, or publish them on
+          chain to <code>NetronaRegistry</code>, where the marketplace lists
+          them.
         </p>
       </>
     ),
@@ -135,11 +137,14 @@ const SECTIONS: Array<{ id: string; title: string; body: React.ReactNode }> = [
           is below <code>minFinalOut</code>. The router calls only adapters on
           its <code>isAdapter</code> allowlist, snapshots its balances first
           and returns anything above them, so it holds no tokens once the
-          transaction ends.
+          transaction ends. Uniswap V4 steps run only in pools without hooks,
+          and the V4 adapter accepts its callback only from the PoolManager.
         </p>
         <p>
           Every ERC-20 approval is for the exact amount a step uses. An
-          unlimited allowance is never requested.
+          unlimited allowance is never requested. Sent step by step, a Uniswap
+          V4 swap goes through the Universal Router with a Permit2 approval for
+          that same amount, which expires after 30 minutes.
         </p>
       </>
     ),
