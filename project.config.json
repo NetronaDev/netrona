@@ -2,7 +2,7 @@
   "name": "Netrona",
   "tagline": "Every Robinhood Chain protocol, wired together.",
   "description": "Every Robinhood Chain protocol with public contracts, wired into one plan. Found from factory events, simulated with eth_simulateV1 on the newest block, executed atomically through NetronaRouter. Uniswap V3 and V4, Morpho Blue, ERC-4626 vaults and compatible DEXes.",
-  "platformTicker": "",
+  "platformTicker": "NTR",
   "x": "https://x.com/netroname",
   "site": "https://netrona.me",
   "siteAliases": [
@@ -14,7 +14,7 @@
   "github": null,
   "walletConnectProjectId": "e3bbe2151cff4de96d77c3c6b4b5cc72",
   "platformTokenCA": {
-    "4663": null
+    "4663": "0x50A35D87Ab0f24482eE0A09A9eC95896AAD9FD58"
   },
   "note": "Only place for name, tagline, ticker, X URL, site, platform token CA and the WalletConnect project id (public by design; allowed domains are set in the Reown dashboard). Env vars NEXT_PUBLIC_X_URL, NEXT_PUBLIC_PLATFORM_CA_4663 and NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID override. Ticker is empty until the owner picks one (O5); x stays null until the owner gives the handle (O2)."
 }

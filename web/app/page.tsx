@@ -8,6 +8,7 @@ import { HeroGraph } from "@/components/hero-graph";
 import { LiveTicker } from "@/components/live-activity";
 import { RouteProbe } from "@/components/route-probe";
 import { Arrow, ExternalIcon } from "@/components/brand";
+import { TokenCA } from "@/components/token-ca";
 import { ProtocolIcon, TokenIcon } from "@/components/tokens";
 import { CodeBlock } from "@/components/code-block";
 import { FeatureCards } from "@/components/features/soon";
@@ -71,6 +72,7 @@ export default async function Home() {
                 See the map
               </Link>
             </div>
+            <TokenCA />
             <p className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[12px] text-text-3">
               <AsOfBlock block={registry.block} at={indexMeta(registry).indexedAt} prefix="Market data at block" />
               <span title="Protocols and their contracts come from Netrona's full index pass">Protocols found by block {snap.snapshotBlock.toLocaleString("en-US")} · {snap.snapshotAt.slice(0, 10)}</span>
