@@ -1,7 +1,12 @@
 /**
- * Keeper for NetronaAutomation: finds rules that are due, simulates each run, and sends the ones that pass.
- * A keeper has no special power. The contract checks the route, the schedule, the budget and the minimum output,
- * and pays the rule's owner; a keeper only pays gas. Anyone can run this, and users can press Run now themselves.
+ * Keeper for the Netrona automation layer. Each pass it:
+ *   - runs due NetronaAutomation rules,
+ *   - runs NetronaPositionGuard guards whose position is at or above its trigger LTV,
+ *   - records a daily NetronaYieldRotator checkpoint for every curated vault,
+ *   - rotates a NetronaYieldRotator rule into the curated vault that beats its current vault by the owner's minimum gap.
+ * Every call is simulated first and sent only when the simulation passes.
+ * A keeper has no special power: each contract checks the owner's limits itself (route, schedule, budget, minimum
+ * output, trigger, cooldown, gas price ceiling, loss limit) and pays the owner; a keeper only pays gas.
  *
  *   pnpm keeper            one pass
  *   pnpm keeper --watch    every KEEPER_INTERVAL_SEC (default 60)
@@ -12,9 +17,21 @@
 import { readFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { createWalletClient, http, type Hex } from "viem";
+import { createWalletClient, erc4626Abi, getAddress, http, type Address, type Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
-import { CHAIN_ID, createNetronaClient, isDue, netronaAutomationAbi, parseDeployment, readRules, robinhood } from "@netrona/sdk";
+import {
+  CHAIN_ID,
+  CURATED_VAULTS,
+  createNetronaClient,
+  isDue,
+  netronaAutomationAbi,
+  parseDeployment,
+  parseFeatureContracts,
+  positionGuardAbi,
+  readRules,
+  robinhood,
+  yieldRotatorAbi,
+} from "@netrona/sdk";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const log = (m: string) => console.log(`[${new Date().toISOString().slice(11, 19)}] ${m}`);
@@ -24,32 +41,158 @@ if (!key || !/^0x[0-9a-fA-F]{64}$/.test(key)) {
   console.error("KEEPER_PRIVATE_KEY is not set (a 0x-prefixed private key of a wallet that only pays gas).");
   process.exit(1);
 }
-const dep = parseDeployment(JSON.parse(await readFile(resolve(here, `../../sdk/data/deployment.${CHAIN_ID}.json`), "utf8")));
-if (!dep?.automation) {
+const raw = JSON.parse(await readFile(process.env.NETRONA_DEPLOYMENT_FILE || resolve(here, `../../sdk/data/deployment.${CHAIN_ID}.json`), "utf8"));
+const dep = parseDeployment(raw);
+const fc = parseFeatureContracts(raw);
+if (!dep?.automation && !fc.positionGuard && !fc.yieldRotator) {
   // Nothing to run yet on this network; a scheduled job should not fail for it.
-  console.log(`Netrona Automation is not deployed on chain ${CHAIN_ID}; nothing to run.`);
+  console.log(`No Netrona automation contracts are deployed on chain ${CHAIN_ID}; nothing to run.`);
   process.exit(0);
 }
 const client = createNetronaClient(urls, { patient: true });
 const account = privateKeyToAccount(key);
 const wallet = createWalletClient({ account, chain: robinhood, transport: http(urls[0] ?? robinhood.rpcUrls.default.http[0]) });
 
-async function pass() {
-  const now = Number((await client.getBlock()).timestamp);
-  const due = (await readRules(client, dep!)).filter((r) => isDue(r, now));
-  log(`${due.length} rule(s) due`);
+const DAY = 86_400;
+const reason = (e: unknown) => String((e as { shortMessage?: string }).shortMessage ?? (e as Error).message).split("\n")[0];
+const ids = (n: bigint) => Array.from({ length: Number(n) }, (_, i) => BigInt(i + 1));
+
+async function automationPass(now: number) {
+  if (!dep?.automation) return;
+  const due = (await readRules(client, dep)).filter((r) => isDue(r, now));
+  if (due.length) log(`automation: ${due.length} rule(s) due`);
   for (const r of due) {
     try {
-      const { request } = await client.simulateContract({ account, address: dep!.automation!, abi: netronaAutomationAbi, functionName: "run", args: [BigInt(r.id), r.steps] });
+      const { request } = await client.simulateContract({ account, address: dep.automation, abi: netronaAutomationAbi, functionName: "run", args: [BigInt(r.id), r.steps] });
       const hash = await wallet.writeContract(request);
       const rc = await client.waitForTransactionReceipt({ hash });
       log(`rule #${r.id} run ${r.runs + 1}/${r.maxRuns}: ${rc.status} ${hash}`);
     } catch (e) {
       // A run below the owner's minimum, a spent allowance or an empty balance reverts in simulation: skip it.
-      const m = String((e as { shortMessage?: string }).shortMessage ?? (e as Error).message).split("\n")[0];
-      log(`rule #${r.id} skipped: ${m}`);
+      log(`rule #${r.id} skipped: ${reason(e)}`);
     }
   }
+}
+
+async function guardPass(now: number) {
+  const address = fc.positionGuard;
+  if (!address) return;
+  const count = await client.readContract({ address, abi: positionGuardAbi, functionName: "guardCount" });
+  for (const id of ids(count)) {
+    const [, , triggerLtvBps, , cooldown, expiry, lastRun, active] = await client.readContract({ address, abi: positionGuardAbi, functionName: "guards", args: [id] });
+    if (!active || now > Number(expiry) || (lastRun > 0n && now < Number(lastRun) + cooldown)) continue;
+    let amount: bigint;
+    let ltv: bigint;
+    try {
+      [amount, ltv] = await client.readContract({ address, abi: positionGuardAbi, functionName: "preview", args: [id] });
+    } catch {
+      continue; // closed position or unreadable market: nothing to protect right now
+    }
+    if (amount === 0n || ltv < BigInt(triggerLtvBps)) continue;
+    try {
+      const { request } = await client.simulateContract({ account, address, abi: positionGuardAbi, functionName: "run", args: [id] });
+      const hash = await wallet.writeContract(request);
+      const rc = await client.waitForTransactionReceipt({ hash });
+      log(`guard #${id} run at LTV ${Number(ltv) / 100}%: ${rc.status} ${hash}`);
+    } catch (e) {
+      log(`guard #${id} skipped: ${reason(e)}`);
+    }
+  }
+}
+
+async function rotatorPass(now: number) {
+  const address = fc.yieldRotator;
+  if (!address || !fc.curatedList) return;
+  const listed = CURATED_VAULTS.vaults.map((v) => getAddress(v.address));
+  const onList = await Promise.all(listed.map((v) => client.readContract({ address: fc.curatedList!, abi: curatedListAbi, functionName: "isCurated", args: [v] })));
+  const vaults = listed.filter((_, i) => onList[i]);
+
+  // One reading a day per curated vault; the contract ignores a call made less than a day after the last one.
+  for (const vault of vaults) {
+    try {
+      const [, , t1] = await client.readContract({ address, abi: rotatorCheckpointAbi, functionName: "checkpoints", args: [vault] });
+      if (t1 !== 0n && now < Number(t1) + DAY) continue;
+      const { request } = await client.simulateContract({ account, address, abi: yieldRotatorAbi, functionName: "checkpoint", args: [vault] });
+      const hash = await wallet.writeContract(request);
+      const rc = await client.waitForTransactionReceipt({ hash });
+      log(`checkpoint ${vault}: ${rc.status} ${hash}`);
+    } catch (e) {
+      log(`checkpoint ${vault} skipped: ${reason(e)}`);
+    }
+  }
+
+  const count = await client.readContract({ address, abi: yieldRotatorAbi, functionName: "ruleCount" });
+  if (count === 0n) return;
+  const gasPrice = await client.getGasPrice();
+  const assetOf = new Map<Address, Address>();
+  for (const v of vaults) {
+    try {
+      assetOf.set(v, getAddress(await client.readContract({ address: v, abi: erc4626Abi, functionName: "asset" })));
+    } catch {
+      /* unreadable vault: never a target */
+    }
+  }
+  for (const id of ids(count)) {
+    const [, minGapBps, , cooldown, expiry, asset, lastRun, active, current, maxGasPrice] = await client.readContract({ address, abi: yieldRotatorAbi, functionName: "rules", args: [id] });
+    if (!active || now > Number(expiry) || (lastRun > 0n && now < Number(lastRun) + cooldown)) continue;
+    if (gasPrice > maxGasPrice) continue;
+    let best: { to: Address; gap: bigint } | null = null;
+    for (const to of vaults) {
+      if (to === getAddress(current) || assetOf.get(to) !== getAddress(asset)) continue;
+      try {
+        const gap = await client.readContract({ address, abi: yieldRotatorAbi, functionName: "gapBps", args: [id, to] });
+        if (gap >= BigInt(minGapBps) && (!best || gap > best.gap)) best = { to, gap };
+      } catch {
+        /* no fresh reading for one side yet */
+      }
+    }
+    if (!best) continue;
+    try {
+      const { request } = await client.simulateContract({ account, address, abi: yieldRotatorAbi, functionName: "rotate", args: [id, best.to], gasPrice });
+      const hash = await wallet.writeContract(request);
+      const rc = await client.waitForTransactionReceipt({ hash });
+      log(`rotator #${id} to ${best.to} (gap ${best.gap} bps): ${rc.status} ${hash}`);
+    } catch (e) {
+      log(`rotator #${id} skipped: ${reason(e)}`);
+    }
+  }
+}
+
+const curatedListAbi = [
+  { type: "function", name: "isCurated", stateMutability: "view", inputs: [{ name: "vault", type: "address" }], outputs: [{ name: "", type: "bool" }] },
+] as const;
+
+const rotatorCheckpointAbi = [
+  {
+    type: "function",
+    name: "checkpoints",
+    stateMutability: "view",
+    inputs: [{ name: "vault", type: "address" }],
+    outputs: [
+      { name: "t0", type: "uint64" },
+      { name: "p0", type: "uint192" },
+      { name: "t1", type: "uint64" },
+      { name: "p1", type: "uint192" },
+    ],
+  },
+] as const;
+
+async function pass() {
+  const now = Number((await client.getBlock()).timestamp);
+  let due = 0;
+  for (const [name, run] of [
+    ["automation", automationPass],
+    ["guard", guardPass],
+    ["rotator", rotatorPass],
+  ] as const) {
+    try {
+      await run(now);
+      due++;
+    } catch (e) {
+      log(`${name} pass failed: ${reason(e)}`);
+    }
+  }
+  log(`pass done (${due}/3 parts ran)`);
 }
 
 await pass();
