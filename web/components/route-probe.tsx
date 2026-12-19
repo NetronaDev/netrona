@@ -5,6 +5,7 @@ import Link from "next/link";
 import { TokenIcon } from "./tokens";
 import { Arrow } from "./brand";
 import { amount as fmtAmount } from "@/lib/format";
+import { Tick } from "./tick";
 
 type Leg = { edge: { label: string; adapterId: string; tokenIn: string; tokenOut: string }; amountIn: string; amountOut: string };
 type Route = { legs: Leg[]; amountOut: string; ok: boolean; error?: string };
@@ -78,7 +79,7 @@ export function RouteProbe() {
             <div className="flex items-baseline justify-between gap-3">
               <div className="flex items-center gap-2">
                 <TokenIcon symbol={p.to} size={22} />
-                <span className="num text-[26px] font-medium tracking-tight">{fmtAmount(best.amountOut, p.dec)}</span>
+                <Tick className="num text-[26px] font-medium tracking-tight" value={fmtAmount(best.amountOut, p.dec)} />
                 <span className="text-[14px] text-text-2">{p.to}</span>
               </div>
               <span className="eyebrow">best of {data!.routes.length}</span>
@@ -106,8 +107,8 @@ export function RouteProbe() {
         )}
       </div>
       <div className="mt-4 flex items-center justify-between border-t border-line pt-3">
-        <span className="eyebrow">{data?.block ? `Quoted at block ${Number(data.block).toLocaleString("en-US")}` : " "}</span>
-        <Link href={`/composer?from=${p.from}&to=${p.to}&amount=${a}`} className="inline-flex items-center gap-1 text-[13px] font-medium text-accent hover:text-accent-ink">
+        <span className="eyebrow">{data?.block ? <>Quoted at block <Tick value={Number(data.block).toLocaleString("en-US")} /></> : " "}</span>
+        <Link href={`/composer?from=${p.from}&to=${p.to}&amount=${a}`} className="inline-flex min-h-11 items-center gap-1 text-[13px] font-medium text-accent hover:text-accent-ink sm:min-h-0">
           Build this <Arrow size={12} />
         </Link>
       </div>

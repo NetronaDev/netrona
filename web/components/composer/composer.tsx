@@ -72,7 +72,7 @@ function stepMark(s: WorkflowStep, data: ComposerData): { protocol?: string; tok
 type StepNodeData = { action: string; mark: ReturnType<typeof stepMark>; title: string; summary: string; receives: string; auto: boolean; error?: string; warn?: string; selected: boolean; vertical?: boolean };
 function StepNode({ data }: NodeProps<FlowNode<StepNodeData>>) {
   return (
-    <div className={`w-[230px] rounded-xl border bg-card shadow-[var(--shadow-sm)] ${data.selected ? "border-accent ring-2 ring-accent-tint" : data.error ? "border-down" : "border-line-strong"}`}>
+    <div className={`node-in w-[230px] rounded-xl border bg-card shadow-[var(--shadow-sm)] ${data.selected ? "border-accent ring-2 ring-accent-tint" : data.error ? "border-down" : "border-line-strong"}`}>
       <Handle type="target" position={data.vertical ? Position.Top : Position.Left} />
       <div className="flex items-center justify-between gap-2 border-b border-line px-3 py-1.5">
         <span className="flex min-w-0 items-center gap-2">
@@ -360,13 +360,13 @@ function ComposerWorkspace({ data, params }: { data: ComposerData; params: Pick<
             selected: sel?.kind === "step" && sel.bi === bi && sel.si === si,
           },
         });
-        edges.push({ id: `${prev}->${id}`, source: prev, target: id, animated: true, label: si === 0 && wf.branches.length > 1 ? `${b.shareBps / 100}%` : undefined, style: { stroke: "var(--accent)", strokeWidth: 1.6 } });
+        edges.push({ id: `${prev}->${id}`, source: prev, target: id, className: "edge-in", animated: true, label: si === 0 && wf.branches.length > 1 ? `${b.shareBps / 100}%` : undefined, style: { stroke: "var(--accent)", strokeWidth: 1.6 } });
         prev = id;
       });
       const outId = `out${bi}`;
       const fin = along[along.length - 1]!;
       nodes.push({ id: outId, type: "io", position: moved[outId] ?? outAt(bi, b.steps.length), data: { vertical, label: wf.branches.length > 1 ? `Result ${bi + 1}` : "Result", sub: symbolOf(fin, data), symbol: symbolOf(fin, data), address: fin, selected: false, out: true } });
-      edges.push({ id: `${prev}->${outId}`, source: prev, target: outId, style: { stroke: "var(--line-strong)", strokeDasharray: "4 4" } });
+      edges.push({ id: `${prev}->${outId}`, source: prev, target: outId, className: "edge-in", style: { stroke: "var(--line-strong)", strokeDasharray: "4 4" } });
     });
     return { nodes, edges };
   }, [wf, data, sel, issuesAt, moved, vertical]);
@@ -641,6 +641,8 @@ function ComposerWorkspace({ data, params }: { data: ComposerData; params: Pick<
             <div className="skeleton absolute inset-3" aria-busy="true" aria-label="Loading the workflow" />
           ) : (
             <ReactFlow
+              // Handles move between the sides and the top/bottom when the layout turns; a fresh mount re-measures them.
+              key={vertical ? "vertical" : "horizontal"}
               nodes={flowNodes}
               onNodesChange={onNodesChange}
               edges={edges}

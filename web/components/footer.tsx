@@ -44,21 +44,21 @@ export function Footer() {
         </div>
         <div>
           <p className="eyebrow mb-3">Make</p>
-          <ul className="space-y-2 text-[13.5px]">
-            <li><Link href="/composer" className="text-text-2 hover:text-text">Plan builder</Link></li>
-            <li><Link href="/composer?templates=1" className="text-text-2 hover:text-text">Starter plans</Link></li>
-            {flags.automation && <li><Link href="/automation" className="text-text-2 hover:text-text">Automation</Link></li>}
-            <li><Link href="/marketplace" className="text-text-2 hover:text-text">Marketplace</Link></li>
+          <ul className="text-[13.5px] sm:space-y-2">
+            <li><Link href="/composer" className="block py-2.5 text-text-2 hover:text-text sm:inline sm:py-0">Plan builder</Link></li>
+            <li><Link href="/composer?templates=1" className="block py-2.5 text-text-2 hover:text-text sm:inline sm:py-0">Starter plans</Link></li>
+            {flags.automation && <li><Link href="/automation" className="block py-2.5 text-text-2 hover:text-text sm:inline sm:py-0">Automation</Link></li>}
+            <li><Link href="/marketplace" className="block py-2.5 text-text-2 hover:text-text sm:inline sm:py-0">Marketplace</Link></li>
           </ul>
         </div>
         <div>
           <p className="eyebrow mb-3">Look around</p>
-          <ul className="space-y-2 text-[13.5px]">
-            <li><Link href="/explorer" className="text-text-2 hover:text-text">Protocols</Link></li>
-            <li><Link href="/graph" className="text-text-2 hover:text-text">Protocol map</Link></li>
-            <li><Link href="/portfolio" className="text-text-2 hover:text-text">Your positions</Link></li>
-            <li><Link href="/developers" className="text-text-2 hover:text-text">API, SDK and MCP</Link></li>
-            <li><Link href="/docs" className="text-text-2 hover:text-text">Docs</Link></li>
+          <ul className="text-[13.5px] sm:space-y-2">
+            <li><Link href="/explorer" className="block py-2.5 text-text-2 hover:text-text sm:inline sm:py-0">Protocols</Link></li>
+            <li><Link href="/graph" className="block py-2.5 text-text-2 hover:text-text sm:inline sm:py-0">Protocol map</Link></li>
+            <li><Link href="/portfolio" className="block py-2.5 text-text-2 hover:text-text sm:inline sm:py-0">Your positions</Link></li>
+            <li><Link href="/developers" className="block py-2.5 text-text-2 hover:text-text sm:inline sm:py-0">API, SDK and MCP</Link></li>
+            <li><Link href="/docs" className="block py-2.5 text-text-2 hover:text-text sm:inline sm:py-0">Docs</Link></li>
           </ul>
         </div>
         <div>

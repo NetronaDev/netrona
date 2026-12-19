@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { PlanBuild } from "./plan-build";
 
 export type StoryStep = { id: string; title: string; text: string; visual: ReactNode };
 
@@ -34,13 +35,13 @@ export function WorkflowStory({ steps }: { steps: StoryStep[] }) {
           <br />
           behind every plan.
         </h2>
-        <ol className="mt-8 hidden space-y-1 lg:block" aria-label="Steps">
+        <ol className="mt-6 hidden lg:block" aria-label="Steps">
           {steps.map((s, i) => (
             <li key={s.id}>
               <a
                 href={`#story-${s.id}`}
                 aria-current={active === i ? "step" : undefined}
-                className={`flex items-baseline gap-3 border-l-2 py-2 pl-4 transition-colors duration-200 ${active === i ? "border-accent-bright text-ink-text" : "border-ink-line text-ink-text-2 hover:text-ink-text"}`}
+                className={`flex items-baseline gap-3 border-l-2 py-1.5 pl-4 transition-colors duration-200 ${active === i ? "border-accent-bright text-ink-text" : "border-ink-line text-ink-text-2 hover:text-ink-text"}`}
               >
                 <span className="num text-[12px]">{String(i + 1).padStart(2, "0")}</span>
                 <span className="font-medium">{s.title}</span>
@@ -48,6 +49,9 @@ export function WorkflowStory({ steps }: { steps: StoryStep[] }) {
             </li>
           ))}
         </ol>
+        <div className="hidden lg:block">
+          <PlanBuild stage={active} />
+        </div>
       </div>
       <div className="space-y-6 lg:space-y-0">
         {steps.map((s, i) => (
@@ -58,7 +62,7 @@ export function WorkflowStory({ steps }: { steps: StoryStep[] }) {
             ref={(el) => {
               refs.current[i] = el;
             }}
-            className="flex min-w-0 flex-col justify-center lg:min-h-[78vh]"
+            className="flex min-w-0 flex-col justify-center lg:min-h-[56vh]"
             aria-labelledby={`story-h-${s.id}`}
           >
             <p className="num text-[12px] text-accent-bright">{String(i + 1).padStart(2, "0")} / {String(steps.length).padStart(2, "0")}</p>

@@ -6,6 +6,7 @@ import { explorerTx } from "@netrona/sdk";
 import { amount } from "@/lib/format";
 import { protocolLogo } from "./tokens";
 import { STROKE } from "./icons";
+import { Tick } from "./tick";
 
 /**
  * Live chain activity for the home hero: one poll of /api/v1/activity shared by the graph's pulse layer and the
@@ -216,7 +217,9 @@ export function LiveTicker({ names }: { names: Record<string, string> }) {
             <span className="inline-flex items-center gap-1.5 text-text-2">
               <span className="live-dot h-1.5 w-1.5 rounded-full bg-up" aria-hidden /> Live
             </span>
-            <span>block {Number(feed.head).toLocaleString("en-US")}</span>
+            <span>
+              block <Tick value={Number(feed.head).toLocaleString("en-US")} />
+            </span>
             <span>
               {total.toLocaleString("en-US")} events in the last {feed.seconds} s
             </span>
@@ -228,7 +231,7 @@ export function LiveTicker({ names }: { names: Record<string, string> }) {
               return (
                 <li key={pid} className="inline-flex items-center gap-1.5 text-[12.5px] text-text-2">
                   {logo && <img src={logo} alt="" width={14} height={14} className="rounded-[3px]" />}
-                  {name} <span className="font-mono text-text">{n.toLocaleString("en-US")}</span>
+                  {name} <Tick className="font-mono text-text" value={n.toLocaleString("en-US")} />
                 </li>
               );
             })}
@@ -240,7 +243,7 @@ export function LiveTicker({ names }: { names: Record<string, string> }) {
               rel="noreferrer"
               className="group mt-2 flex items-center gap-2 border-t border-line pt-2 text-[13px] text-text hover:text-accent-ink"
             >
-              <span className="min-w-0 flex-1 truncate">
+              <span key={`${shown.tx}-${shown.block}`} className="feed-in min-w-0 flex-1 truncate">
                 {describe(shown, feed.tokens)} <span className="text-text-3">on {names[shown.protocolId] ?? shown.protocolId}</span>
               </span>
               <span className="shrink-0 font-mono text-[11px] text-text-3">#{Number(shown.block).toLocaleString("en-US")}</span>

@@ -204,7 +204,7 @@ export function HeroExplorer({ tokens, children }: { tokens: HeroToken[]; childr
                 </span>
                 <Link
                   href={`/composer?from=${fromT!.symbol}&to=${toT!.symbol}&amount=${amt}`}
-                  className="inline-flex items-center gap-1 font-sans text-[13px] font-medium text-accent hover:text-accent-ink"
+                  className="inline-flex min-h-11 items-center gap-1 font-sans text-[13px] font-medium text-accent hover:text-accent-ink sm:min-h-0"
                 >
                   Build this <ArrowRight size={12} strokeWidth={STROKE} aria-hidden />
                 </Link>
@@ -218,6 +218,26 @@ export function HeroExplorer({ tokens, children }: { tokens: HeroToken[]; childr
 }
 
 /** Drawn inside the hero SVG: rings on the picked tokens and the quoted route along the graph's lines. */
+/** A light with a short fading tail that runs along a path, eased so it slows into each end. Hidden when motion is reduced. */
+export function Comet({ d, dur }: { d: string; dur: number }) {
+  const parts = [
+    { r: 9, fill: "var(--accent-bright)", opacity: 0.22, lag: 0 },
+    { r: 3, fill: "var(--accent)", opacity: 0.35, lag: 0.16 },
+    { r: 3.5, fill: "var(--accent)", opacity: 0.6, lag: 0.08 },
+    { r: 4.5, fill: "var(--accent)", opacity: 1, lag: 0 },
+  ];
+  return (
+    <g className="hg-comet" aria-hidden>
+      {parts.map((p, i) => (
+        <circle key={i} r={p.r} fill={p.fill} opacity={p.opacity}>
+          {/* A negative start puts the tail behind the head from the first frame, never at the origin. */}
+          <animateMotion dur={`${dur}s`} begin={`${-(0.2 - p.lag)}s`} repeatCount="indefinite" path={d} calcMode="spline" keyPoints="0;1" keyTimes="0;1" keySplines="0.45 0 0.55 1" />
+        </circle>
+      ))}
+    </g>
+  );
+}
+
 export function RouteLayer({ tokens, protocols }: { tokens: Record<string, Pt>; protocols: Record<string, Pt> }) {
   const { from, to, best } = useContext(RouteCtx);
   const [still, setStill] = useState(false);
@@ -237,13 +257,13 @@ export function RouteLayer({ tokens, protocols }: { tokens: Record<string, Pt>; 
     <g aria-hidden pointerEvents="none">
       {pts.length > 1 && (
         <g key={d} className="fade-in">
-          <path d={d} fill="none" stroke="var(--accent-bright)" strokeOpacity="0.35" strokeWidth="7" strokeLinejoin="round" strokeLinecap="round" />
-          <path d={d} fill="none" stroke="var(--accent)" strokeWidth="2.5" strokeLinejoin="round" className="flow-dash" />
-          {!still && (
-            <circle r={5} fill="var(--accent)">
-              <animateMotion dur="2.2s" repeatCount="indefinite" path={d} />
-            </circle>
-          )}
+          {/* The route draws itself from the token you start with, then a light keeps running along it. */}
+          <path d={d} fill="none" stroke="var(--accent-bright)" strokeOpacity="0.35" strokeWidth="7" strokeLinejoin="round" strokeLinecap="round" pathLength={1} className="draw-in" style={{ animationDuration: "900ms" }} />
+          <g className="fade-in" style={{ animationDelay: "600ms" }}>
+            <path d={d} fill="none" stroke="var(--accent)" strokeWidth="2.5" strokeLinejoin="round" className="flow-dash" />
+          </g>
+          {!still && <Comet d={d} dur={2.2} />}
+          {!still && <circle cx={pts[pts.length - 1]!.x} cy={pts[pts.length - 1]!.y} r={20} fill="none" stroke="var(--accent)" strokeWidth="2" className="hg-ping" />}
         </g>
       )}
       {ring(from)}

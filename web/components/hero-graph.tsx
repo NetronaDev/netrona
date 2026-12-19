@@ -1,7 +1,7 @@
 import { coreToken, tokenLabel, type Registry } from "@netrona/sdk";
 import { protocolLogo, tokenLogo } from "./tokens";
 import { LiveLayer } from "./live-activity";
-import { HeroExplorer, RouteLayer, type HeroToken } from "./hero-explorer";
+import { Comet, HeroExplorer, RouteLayer, type HeroToken } from "./hero-explorer";
 
 /**
  * Signature visual: the protocol graph drawn from the live registry. Protocols sit on the outer ring, the tokens
@@ -85,6 +85,7 @@ export function HeroGraph({ reg }: { reg: Registry }) {
           <polyline points={route.map((p) => `${p.x},${p.y}`).join(" ")} fill="none" stroke="var(--accent)" strokeOpacity="0.35" strokeWidth="2" strokeLinejoin="round" pathLength={1} className="draw-in" style={{ animationDelay: "900ms" }} />
           <g className="fade-in" style={{ animationDelay: "1600ms" }}>
             <polyline points={route.map((p) => `${p.x},${p.y}`).join(" ")} fill="none" stroke="var(--accent)" strokeWidth="2" strokeLinejoin="round" className="flow-dash" />
+            <Comet d={route.map((p, i) => `${i ? "L" : "M"}${p.x},${p.y}`).join(" ")} dur={3.4} />
           </g>
         </g>
       )}

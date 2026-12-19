@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Arrow } from "@/components/brand";
 import { amount as fmtAmount } from "@/lib/format";
+import { Tick } from "@/components/tick";
 
 type Leg = { edge: { label: string }; amountIn: string; amountOut: string };
 type Route = { legs: Leg[]; amountOut: string; ok: boolean };
@@ -103,7 +104,7 @@ export function WorkflowCalc() {
           </dl>
         )}
         <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
-          <span className="num text-[12px] text-text-3">{data?.block ? `Quoted at block ${Number(data.block).toLocaleString("en-US")}` : " "}</span>
+          <span className="num text-[12px] text-text-3">{data?.block ? <>Quoted at block <Tick value={Number(data.block).toLocaleString("en-US")} /></> : " "}</span>
           <Link href="/composer" className="btn btn-primary btn-sm">
             Turn this into a plan <Arrow />
           </Link>
@@ -117,7 +118,9 @@ function Row({ k, v, hint }: { k: string; v: string; hint?: string }) {
   return (
     <div className="grid gap-0.5 border-b border-line pb-3 last:border-0">
       <dt className="text-[12.5px] text-text-3">{k}</dt>
-      <dd className="num text-[18px]">{v}</dd>
+      <dd className="num text-[18px]">
+        <Tick value={v} />
+      </dd>
       {hint && <dd className="text-[12px] text-text-3">{hint}</dd>}
     </div>
   );

@@ -276,8 +276,8 @@ export function Review({ wf, data, onClose, onReplan }: { wf: WorkflowSpec; data
                       <CircleAlert size={13} strokeWidth={STROKE} aria-hidden /> Simulation failed
                     </span>
                   ) : (
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-raised px-2.5 py-1 text-up">
-                      <CircleCheck size={13} strokeWidth={STROKE} aria-hidden /> Simulation passed
+                    <span className="chip-pop inline-flex items-center gap-1.5 rounded-full bg-raised px-2.5 py-1 text-up">
+                      <CircleCheck size={13} strokeWidth={STROKE} className="check-draw" aria-hidden /> Simulation passed
                     </span>
                   )}
                   <span className="inline-flex items-center rounded-full bg-raised px-2.5 py-1 text-text-2">
@@ -489,8 +489,8 @@ export function Review({ wf, data, onClose, onReplan }: { wf: WorkflowSpec; data
         {!loading && plan && (
           <div className="border-t border-line bg-bg px-5 py-3.5">
             {done ? (
-              <p className="flex items-center gap-2 text-[14px] font-medium text-up">
-                <CircleCheck size={17} strokeWidth={STROKE} aria-hidden /> Done. Every transaction is confirmed. See the result in your portfolio.
+              <p className="chip-pop flex items-center gap-2 text-[14px] font-medium text-up">
+                <CircleCheck size={17} strokeWidth={STROKE} className="check-draw" aria-hidden /> Done. Every transaction is confirmed. See the result in your portfolio.
               </p>
             ) : !account ? (
               <div className="flex flex-wrap items-center justify-between gap-3">

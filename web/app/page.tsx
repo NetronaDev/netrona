@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { Metadata, ResolvingMetadata } from "next";
 import { AsOfBlock } from "@/components/as-of-block";
-import { CORE_TOKENS, adapters, explorerAddress, noLiquidity } from "@netrona/sdk";
+import { CORE_TOKENS, explorerAddress, noLiquidity } from "@netrona/sdk";
 import { WorkflowStory } from "@/components/home/workflow-story";
 import { WorkflowCalc } from "@/components/home/workflow-calc";
 import { HeroGraph } from "@/components/hero-graph";
@@ -13,7 +13,7 @@ import { CodeBlock } from "@/components/code-block";
 import { FeatureCards } from "@/components/features/soon";
 import { allLive } from "@/lib/features";
 import { protocolGraph, getRegistry, deployment, indexMeta, snapshotMeta } from "@/lib/server/data";
-import { actionLabel, short } from "@/lib/format";
+import { short } from "@/lib/format";
 
 const API_SAMPLE = `# best route, quoted on chain
 curl "$NETRONA/api/v1/routes?from=ETH&to=USDG&amount=0.1"
@@ -116,7 +116,7 @@ export default async function Home() {
       <section className="mx-auto max-w-[1280px] px-4 py-20 sm:px-6">
         <p className="eyebrow mb-3">What stays yours</p>
         <h2 className="display mb-8 text-[40px] sm:text-[48px]">Your wallet, your call.</h2>
-        <div className="reveal-stagger grid gap-px overflow-hidden rounded-xl border border-line bg-line md:grid-cols-3">
+        <div className="reveal-stagger grid gap-px overflow-clip rounded-xl border border-line bg-line md:grid-cols-3">
           {[
             ["Open entry", "Any protocol with public contracts can be wired in. No listing deal needed."],
             ["Your custody", "Funds move from your wallet to the protocol. Once a transaction ends, the router holds nothing."],
@@ -234,9 +234,10 @@ export default async function Home() {
           </div>
           <div className="grid gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
             <ul className="reveal grid gap-px overflow-hidden rounded-xl border border-line bg-line sm:grid-cols-2">
-              {registry.protocols.flatMap((p) =>
-                p.contracts.map((c) => (
-                  <li key={`${p.id}-${c.address}`} className="bg-card">
+              {registry.protocols
+                .flatMap((p) => p.contracts.map((c) => ({ p, c })))
+                .map(({ p, c }, i) => (
+                  <li key={`${p.id}-${c.address}`} className={`bg-card ${i >= 6 ? "hidden sm:block" : ""}`}>
                     <a href={explorerAddress(c.address)} target="_blank" rel="noreferrer" className="flex items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-bg">
                       <span className="min-w-0">
                         <span className="block truncate text-[13.5px]">
@@ -249,7 +250,13 @@ export default async function Home() {
                       </span>
                     </a>
                   </li>
-                )),
+                ))}
+              {registry.protocols.reduce((n, p) => n + p.contracts.length, 0) > 6 && (
+                <li className="bg-card sm:hidden">
+                  <Link href="/explorer" className="flex min-h-11 items-center px-4 text-[13.5px] text-accent">
+                    All {registry.protocols.reduce((n, p) => n + p.contracts.length, 0)} contracts on Explorer
+                  </Link>
+                </li>
               )}
             </ul>
             <ul className="reveal space-y-px self-start overflow-hidden rounded-xl border border-line bg-line">
@@ -268,48 +275,6 @@ export default async function Home() {
               ))}
             </ul>
           </div>
-        </div>
-      </section>
-
-      {/* Adapters */}
-      <section className="mx-auto max-w-[1280px] px-4 py-20 sm:px-6">
-        <div className="reveal mb-10 flex flex-wrap items-end justify-between gap-6">
-          <div>
-            <p className="eyebrow mb-3">Plug-ins</p>
-            <h2 className="display text-[40px] sm:text-[48px]">
-              Add a protocol,
-              <br />
-              not a rewrite.
-            </h2>
-          </div>
-          <p className="max-w-md text-[15px] text-text-2">
-            Each plug-in teaches Netrona to price, build and verify the actions of one protocol. Register a new plug-in and the map, the composer and the API can use it at once.
-          </p>
-        </div>
-        <div className="reveal-stagger grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-          {adapters().map(({ spec, tier }) => {
-            const p = registry.protocols.find((x) => x.id === spec.protocolId);
-            return (
-              <Link key={spec.id} href={`/explorer/${spec.protocolId}`} className="card-link flex flex-col rounded-xl border border-line bg-card p-5">
-                <div className="flex items-center justify-between">
-                  <ProtocolIcon name={spec.name} />
-                  <span className="rounded bg-raised px-1.5 py-0.5 font-mono text-[11px] text-text-2">
-                    {spec.id}@{spec.version}
-                  </span>
-                </div>
-                <p className="mt-4 font-medium">{spec.name}</p>
-                <p className="mt-1 text-[13px] text-text-2">{spec.actions.map(actionLabel).join(" · ")}</p>
-                <p className="mt-auto flex items-center justify-between pt-4 font-mono text-[12px] text-text-3">
-                  <span>
-                    {(p?.indexed.markets ?? 0).toLocaleString("en-US")} markets · {tier}
-                  </span>
-                  <span className="text-accent">
-                    <Arrow size={12} />
-                  </span>
-                </p>
-              </Link>
-            );
-          })}
         </div>
       </section>
 
@@ -343,7 +308,7 @@ export default async function Home() {
             <p className="eyebrow mb-3">{allLive ? "New" : "Coming soon"}</p>
             <h2 className="display text-[40px] sm:text-[48px]">{allLive ? "Just switched on." : "On the workbench."}</h2>
           </div>
-          <Link href="/soon" className="inline-flex items-center gap-1.5 text-[14px] text-accent hover:text-accent-ink">
+          <Link href="/soon" className="inline-flex min-h-11 items-center gap-1.5 text-[14px] text-accent hover:text-accent-ink sm:min-h-0">
             See all five <Arrow />
           </Link>
         </div>
