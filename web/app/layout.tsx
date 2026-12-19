@@ -1,3 +1,4 @@
+import { ScrollMotion } from "@/components/scroll-motion";
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono, Saira_Condensed } from "next/font/google";
 import "./globals.css";
@@ -30,6 +31,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <WalletProvider>
           <Nav xUrl={site.xUrl} githubUrl={site.githubUrl} />
           <main id="main">{children}</main>
+          <ScrollMotion />
           <FooterGate>
             <Footer />
           </FooterGate>

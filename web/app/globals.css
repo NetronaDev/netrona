@@ -207,24 +207,12 @@ body {
   from { opacity: 0; transform: translateY(var(--reveal-rise)) scale(0.98); }
   to { opacity: 1; transform: none; }
 }
-@supports (animation-timeline: view()) {
-  .reveal {
-    animation: nx-reveal linear both;
-    animation-timeline: view();
-    animation-range: entry 5% cover 30%;
-  }
-  /* Same reveal per child, each starting a little later in the scroll, so a row of cards ripples in.
-     Fill `backwards`: once revealed, a child's own hover transform (card-link) works again. */
-  .reveal-stagger > * {
-    animation: nx-reveal linear backwards;
-    animation-timeline: view();
-    animation-range: entry 5% cover 30%;
-  }
-  .reveal-stagger > :nth-child(2) { animation-range: entry 15% cover 36%; }
-  .reveal-stagger > :nth-child(3) { animation-range: entry 25% cover 42%; }
-  .reveal-stagger > :nth-child(4) { animation-range: entry 35% cover 48%; }
-  .reveal-stagger > :nth-child(n + 5) { animation-range: entry 45% cover 54%; }
-}
+/* Scroll motion (components/scroll-motion.tsx): blocks rise in as they reach the screen, section headings wipe up.
+   Classes are added by script only, so without JavaScript everything is visible. */
+.sr { transition: opacity var(--dur-reveal) var(--ease-out), transform var(--dur-reveal) var(--ease-out), clip-path var(--dur-reveal) var(--ease-out); transition-delay: var(--sr-delay, 0ms); }
+.sr-up { opacity: 0; transform: translateY(var(--reveal-rise)); }
+.sr-head { opacity: 0; transform: translateY(24px); clip-path: inset(0 0 100% 0); }
+.sr.sr-in { opacity: 1; transform: none; clip-path: inset(0 0 -10% 0); }
 
 /* Hero graph: lines draw in once, nodes settle, then the live route keeps flowing */
 @keyframes nx-draw {
@@ -423,6 +411,7 @@ body {
     animation: none !important;
   }
   .hg-comet, .hg-ping { display: none; }
+  .sr, .sr-up, .sr-head { opacity: 1 !important; transform: none !important; clip-path: none !important; transition: none !important; }
   .pb-spark { display: none; }
   .tick-in, .feed-in { animation: none !important; }
   .node-in, .chip-pop { animation: none !important; }
