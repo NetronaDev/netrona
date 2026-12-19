@@ -1,5 +1,6 @@
 "use client";
 
+import { quoteStale } from "@/lib/quote";
 import { useEffect, useMemo, useState } from "react";
 import { explorerTx, type WorkflowSpec } from "@netrona/sdk";
 import type { Address, Hex } from "viem";
@@ -145,7 +146,7 @@ export function Review({ wf, data, onClose, onReplan }: { wf: WorkflowSpec; data
   const plan = resp?.plan;
   const sim = resp?.simulation;
   // A quote is signable for STALE_MS; an execution already under way is never interrupted.
-  const stale = !!at && !running && now - at > STALE_MS;
+  const stale = quoteStale({ at, now, running, done, maxAgeMs: STALE_MS });
   const left = Math.max(0, Math.ceil((at + STALE_MS - now) / 1000));
   const leftText = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
   const dec = (a: string) => {
