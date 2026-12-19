@@ -4,7 +4,10 @@ import { CORE_TOKENS, IS_TESTNET } from "@netrona/sdk";
 import { PageHeader } from "@/components/ui";
 import { PortfolioView } from "@/components/portfolio-view";
 
-export const metadata: Metadata = { title: "Portfolio" };
+export const metadata: Metadata = {
+  title: "Portfolio",
+  description: "Positions of any Robinhood Chain address: ERC-20 balances, ERC-4626 vault shares, Morpho Blue loans and collateral, and Uniswap liquidity, read at the newest block.",
+};
 
 export default function Portfolio() {
   const tokens = CORE_TOKENS.map((t) => ({ address: t.address, symbol: t.symbol, decimals: t.decimals }));
@@ -13,7 +16,7 @@ export default function Portfolio() {
       <PageHeader
         eyebrow="Positions · live from chain"
         title="Everything one address holds"
-        lede={`Tokens${IS_TESTNET ? " and vault shares" : ", vault shares, Morpho loans and deposits, and Uniswap liquidity"}, grouped by the protocol that holds them. Fetched fresh each time; nothing is saved.`}
+        lede={`ERC-20 balances${IS_TESTNET ? " and ERC-4626 vault shares" : ", ERC-4626 vault shares, Morpho Blue loans and deposits, and Uniswap liquidity"}, grouped by the protocol that holds them. Read from chain at the newest block on every load; nothing is stored.`}
       />
       <Suspense fallback={<div className="skeleton h-64" />}>
         <PortfolioView tokens={tokens} />

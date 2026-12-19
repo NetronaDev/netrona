@@ -9,7 +9,10 @@ import { Bot, Braces, Package, Plug } from "lucide-react";
 import { STROKE } from "@/components/icons";
 import { deployment } from "@/lib/server/data";
 
-export const metadata: Metadata = { title: "Developers" };
+export const metadata: Metadata = {
+  title: "Developers",
+  description: "Netrona API, TypeScript SDK and MCP server: protocol discovery, the protocol graph, route quotes, planning and eth_simulateV1 simulation on Robinhood Chain.",
+};
 
 type Endpoint = { m: "GET" | "POST"; p: string; d: string; try?: string };
 
@@ -45,7 +48,7 @@ const API: Array<{ group: string; items: Endpoint[] }> = [
       {
         m: "GET",
         p: "/api/v1/adapters",
-        d: "Every plug-in on record, with its tier, version, actions and limits.",
+        d: "Every adapter on record, with its tier, version, actions and limits.",
         try: "/api/v1/adapters",
       },
       {
@@ -152,19 +155,19 @@ const ENTRY = [
     href: "#sdk",
     k: "SDK",
     t: "TypeScript SDK",
-    d: "Run the finder, map, planner and dry run inside your own app.",
+    d: "Run discovery, the graph, the planner and eth_simulateV1 inside your own app.",
   },
   {
     href: "#mcp",
     k: "MCP",
     t: "MCP server",
-    d: "Give an agent the same tools. A person still signs.",
+    d: "Give an agent the same tools over stdio. A person still signs.",
   },
   {
     href: "#adapter",
     k: "ADP",
-    t: "Write a plug-in",
-    d: "Wire in a new protocol; the engine stays as it is.",
+    t: "Write an adapter",
+    d: "Add a new protocol with an AdapterSpec; the engine stays as it is.",
   },
 ];
 
@@ -241,8 +244,8 @@ export default function Developers() {
     <div className="mx-auto max-w-[1280px] px-4 py-12 sm:px-6">
       <PageHeader
         eyebrow="Builders · API, SDK, MCP"
-        title="The engine, yours to call"
-        lede="This website runs on an open API, and so can your app. The SDK brings the finder, the map, the planner and the dry run into your code. Over MCP, agents can draft transactions, while signing stays with a person."
+        title="Build on the Netrona engine"
+        lede="This site runs on a public HTTP API, and so can your app. The TypeScript SDK, built on viem, brings discovery, the protocol graph, the planner and eth_simulateV1 simulation into your code. The MCP server prepares unsigned transactions for agents; a person signs them."
       />
 
       <ul className="stagger mb-14 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -330,19 +333,19 @@ export default function Developers() {
         <div className="min-w-0">
           <SectionTitle id="sdk" eyebrow="SDK" title="TypeScript SDK">
             Built on viem, and identical to what powers this site: protocol
-            data, plug-ins, path search, planning, dry runs and position reads.
+            data, adapters, path search, planning, eth_simulateV1 simulation and position reads.
           </SectionTitle>
           <CodeBlock code={SDK_SAMPLE} />
         </div>
         <div className="min-w-0">
           <SectionTitle
             id="adapter"
-            eyebrow="Plug-ins"
-            title="Write a plug-in"
+            eyebrow="Adapters"
+            title="Write an adapter"
           >
-            A plug-in declares the markets it can read, the wires they add to
-            the map, how to price a step and how to encode it. Once registered,
-            the map, the plan builder and the API pick it up with no change to
+            An adapter declares the markets it can read, the edges they add to
+            the graph, how to quote a step and how to encode it. Once registered,
+            the graph, the composer and the API pick it up with no change to
             the engine.
           </SectionTitle>
           <CodeBlock code={ADAPTER_SAMPLE} />
@@ -359,8 +362,9 @@ export default function Developers() {
             ))}
           </ul>
           <p className="mt-3 text-[13px] text-text-3">
-            To run inside a single transaction, the plug-in&apos;s on-chain
-            contract must also be on the Netrona router allowlist.
+            To run inside a single transaction, the adapter also needs an
+            on-chain contract that implements INetronaAdapter and is enabled
+            in the NetronaRouter isAdapter allowlist.
           </p>
         </div>
       </section>
@@ -370,7 +374,7 @@ export default function Developers() {
           <SectionTitle
             id="registry"
             eyebrow="Registry"
-            title="Plug-ins on record"
+            title="Adapters on record"
           />
           <AdapterRegistry />
         </section>

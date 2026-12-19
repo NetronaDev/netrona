@@ -1,7 +1,7 @@
 {
   "name": "Netrona",
-  "tagline": "Robinhood Chain protocols, wired together.",
-  "description": "Wire swaps, vault deposits and lending on Robinhood Chain into one plan, rehearse it on the newest block, and sign it in your own wallet.",
+  "tagline": "Atomic DeFi plans on Robinhood Chain.",
+  "description": "Atomic DeFi plans on Robinhood Chain. Simulated with eth_simulateV1 on the newest block, executed by NetronaRouter with a minimum output. Connecting Uniswap V3, Morpho Blue and ERC-4626 vaults.",
   "platformTicker": "",
   "x": "https://x.com/netroname",
   "site": "https://netrona.me",

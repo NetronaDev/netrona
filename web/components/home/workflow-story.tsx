@@ -31,7 +31,7 @@ export function WorkflowStory({ steps }: { steps: StoryStep[] }) {
       <div className="lg:sticky lg:top-24 lg:self-start">
         <p className="eyebrow-dark mb-4">From contract to signature</p>
         <h2 className="display text-[40px] sm:text-[52px]">
-          Four moves
+          Four stages
           <br />
           behind every plan.
         </h2>

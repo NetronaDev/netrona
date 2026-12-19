@@ -25,7 +25,7 @@ export function Footer() {
         <div className="space-y-3">
           <Wordmark />
           <p className="max-w-xs text-[13.5px] text-text-2">{site.tagline}</p>
-          <p className="text-[12.5px] text-text-3">Your funds stay in your wallet, never with this site.</p>
+          <p className="text-[12.5px] text-text-3">Non-custodial. NetronaRouter holds no balance between transactions.</p>
           <p className="mt-1.5 inline-flex items-center gap-1.5 text-[12.5px] text-text-3">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={CHAIN_LOGO} alt="" width={14} height={14} className="rounded-[3px]" />
@@ -81,7 +81,7 @@ export function Footer() {
       </div>
       <div className="border-t border-line">
         <p className="mx-auto max-w-[1280px] px-4 py-4 text-[12px] text-text-3 sm:px-6">
-          Every protocol here was wired in from its public contracts, without a listing deal.
+          Protocols are indexed from their public factory events, without a listing deal. NetronaRouter and its adapters are verified on Sourcify with an exact match.
         </p>
       </div>
     </footer>

@@ -54,14 +54,14 @@ export default async function Home() {
         <div className="grid-paper pointer-events-none absolute inset-0 opacity-60 [mask-image:radial-gradient(ellipse_at_70%_40%,black,transparent_70%)]" aria-hidden />
         <div className="relative mx-auto grid max-w-[1280px] grid-cols-[minmax(0,1fr)] items-center gap-10 px-4 pb-16 pt-14 sm:px-6 lg:grid-cols-[1.05fr_1fr] lg:pt-20">
           <div className="stagger">
-            <p className="eyebrow mb-5">Protocol wiring · Robinhood Chain</p>
+            <p className="eyebrow mb-5">Protocol composition · Robinhood Chain</p>
             <h1 className="display text-[44px] sm:text-[64px] lg:text-[72px] xl:text-[84px]">
-              Wire Robinhood Chain
+              Atomic DeFi plans
               <br />
-              <span className="text-accent">into one plan.</span>
+              <span className="text-accent">on Robinhood Chain.</span>
             </h1>
             <p className="mt-6 max-w-[520px] text-[16.5px] text-text-2">
-              Pick actions from any protocol found on chain: a swap here, a vault deposit there. Netrona joins them into one plan, rehearses it on the newest block, then hands it to your wallet.
+              Netrona composes Uniswap swaps, <span className="whitespace-nowrap">ERC-4626</span> vault deposits and Morpho Blue supply into one plan. Each plan is simulated with eth_simulateV1 on the newest block, then NetronaRouter executes each branch as one atomic transaction that reverts below your minimum output.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Link href="/composer" className="btn btn-primary">
@@ -114,16 +114,16 @@ export default async function Home() {
 
       {/* Principles */}
       <section className="mx-auto max-w-[1280px] px-4 py-20 sm:px-6">
-        <p className="eyebrow mb-3">What stays yours</p>
-        <h2 className="display mb-8 text-[40px] sm:text-[48px]">Your wallet, your call.</h2>
+        <p className="eyebrow mb-3">Execution model</p>
+        <h2 className="display mb-8 text-[40px] sm:text-[48px]">Checked on chain, signed by you.</h2>
         <div className="reveal-stagger grid gap-px overflow-clip rounded-xl border border-line bg-line md:grid-cols-3">
           {[
-            ["Open entry", "Any protocol with public contracts can be wired in. No listing deal needed."],
-            ["Your custody", "Funds move from your wallet to the protocol. Once a transaction ends, the router holds nothing."],
-            ["Rehearsed first", "A dry run on the newest block comes before your signature, listing every token in and out."],
-            ["Exact spend", "You approve what a step uses. Netrona never asks for an unlimited allowance."],
-            ["Facts, not ratings", "Protocol pages show what their contracts report. Nothing is scored or ranked."],
-            ["Unknown stays unknown", "A contract Netrona cannot read is shown as found, with no actions offered."],
+            ["Factory discovery", "Protocols enter from their factory events: PoolCreated, Initialize, CreateMarket and CreateVaultV2. No listing deal needed."],
+            ["Non-custodial router", "NetronaRouter snapshots its balances before a plan and returns any excess after it, so it holds nothing between transactions."],
+            ["eth_simulateV1 first", "Every call is simulated on the newest block with transfer tracing, listing each token in and out before you sign."],
+            ["Exact ERC-20 approvals", "Each approval equals the amount its step spends. Netrona never requests an unlimited allowance."],
+            ["Allowlisted adapters", "The router calls only adapters on its isAdapter allowlist, and each adapter calls only its protocol's official contracts."],
+            ["Interface detection", "New contracts are probed for ERC-20, ERC-721, ERC-1155 and ERC-4626. One that no adapter can read is listed with no actions."],
           ].map(([t, d]) => (
             <div key={t} className="bg-card p-6">
               <p className="font-medium">{t}</p>
@@ -141,10 +141,10 @@ export default async function Home() {
             <h2 className="display text-[40px] sm:text-[48px]">
               Type an amount.
               <br />
-              Read a real quote.
+              Read an on-chain quote.
             </h2>
           </div>
-          <p className="max-w-md text-[15px] text-text-2">Each keystroke asks the chain again. The composer uses this exact math for the floor you accept, the approval and the price.</p>
+          <p className="max-w-md text-[15px] text-text-2">Each keystroke requests a fresh route quote from the chain. The composer uses the same math for minFinalOut, the exact approval and the price.</p>
         </div>
         <WorkflowCalc />
       </section>
@@ -158,7 +158,7 @@ export default async function Home() {
               {
                 id: "discover",
                 title: "Find",
-                text: `Factories on chain tell Netrona which contracts exist and what each one accepts. No list is kept by hand. Market numbers refresh to the newest block when you open a page; the protocol set comes from the full pass at block ${snap.snapshotBlock.toLocaleString("en-US")}.`,
+                text: `Netrona scans factory events: PoolCreated from Uniswap V3, Initialize from the Uniswap V4 PoolManager, CreateMarket from Morpho Blue and CreateVaultV2 from Morpho. Market state refreshes to the newest block when you open a page; the protocol set comes from the full pass at block ${snap.snapshotBlock.toLocaleString("en-US")}.`,
                 visual: (
                   <ul className="grid gap-px overflow-hidden rounded-xl border border-ink-line bg-ink-line sm:grid-cols-2">
                     {registry.protocols.map((p) => (
@@ -176,7 +176,7 @@ export default async function Home() {
               {
                 id: "link",
                 title: "Connect",
-                text: `A market is a wire from the token it takes to the token it gives back. Right now ${executable.toLocaleString("en-US")} of those wires can carry a step.`,
+                text: `Each market is an edge in the protocol graph, from the token it takes to the token it returns. Right now ${executable.toLocaleString("en-US")} of those edges can carry a step.`,
                 visual: (
                   <div className="flex flex-wrap gap-1.5">
                     {CORE_TOKENS.slice(0, 18).map((t) => (
@@ -190,23 +190,25 @@ export default async function Home() {
               },
               {
                 id: "simulate",
-                title: "Rehearse",
-                text: "Before your wallet opens, the plan gets a fresh quote and a dry run on the newest block. You see each token going in and out.",
+                title: "Simulate",
+                text: "Before your wallet opens, the plan gets a fresh quote and an eth_simulateV1 run on the newest block. You see each token going in and out.",
                 visual: <RouteProbe />,
               },
               {
                 id: "sign",
                 title: "Sign",
-                text: atomic ? "Send it as one transaction through the Netrona router, or step by step to each protocol." : "Your wallet sends each step to the protocol contract itself.",
+                text: atomic
+                  ? "Send a branch as one NetronaRouter.execute call that reverts past its deadline or below minFinalOut, or step by step to each protocol. Wallets with EIP-5792 receive the steps as one wallet_sendCalls batch."
+                  : "Your wallet sends each step to the protocol contract itself. Wallets with EIP-5792 receive the steps as one wallet_sendCalls batch.",
                 visual: (
                   <div className="grid gap-3 sm:grid-cols-2">
                     <div className="rounded-xl border border-ink-line bg-ink-2 p-4 text-ink-text">
                       <p className="eyebrow-dark">You sign</p>
-                      <p className="mt-1 text-[14px]">Nothing leaves without your signature, and each approval covers only what the step spends.</p>
+                      <p className="mt-1 text-[14px]">Nothing moves without your signature, and each ERC-20 approval covers only what its step spends.</p>
                     </div>
                     <div className="rounded-xl border border-ink-line bg-ink-2 p-4 text-ink-text">
                       <p className="eyebrow-dark">Fees in view</p>
-                      <p className="mt-1 text-[14px]">Protocols keep their own pool and vault fees. A Netrona fee, when there is one, appears before you sign.</p>
+                      <p className="mt-1 text-[14px]">Protocols keep their own pool and vault fees. The router fee comes from feeFor(), appears before you sign, and is capped at 50 bps by MAX_FEE_BPS.</p>
                     </div>
                   </div>
                 ),
@@ -221,15 +223,15 @@ export default async function Home() {
         <div className="mx-auto max-w-[1280px] px-4 py-20 sm:px-6">
           <div className="reveal mb-8 flex flex-wrap items-end justify-between gap-6">
             <div>
-              <p className="eyebrow mb-3">Receipts</p>
+              <p className="eyebrow mb-3">Contract registry</p>
               <h2 className="display text-[40px] sm:text-[48px]">
                 Read the contracts
                 <br />
-                we touch.
+                Netrona calls.
               </h2>
             </div>
             <p className="max-w-md text-[15px] text-text-2">
-              Open any address below on the explorer. Netrona reads from and calls only these. The endpoints beside them return the same data, <AsOfBlock block={registry.block} at={indexMeta(registry).indexedAt} prefix="as of block" />.
+              Open any address below on the explorer. Netrona reads from and calls only these. The JSON endpoints beside them return the same data, <AsOfBlock block={registry.block} at={indexMeta(registry).indexedAt} prefix="as of block" />.
             </p>
           </div>
           <div className="grid gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
@@ -289,7 +291,7 @@ export default async function Home() {
               open to your code.
             </h2>
             <p className="mt-5 max-w-md text-[15px] text-text-2">
-              Each screen here calls a public endpoint you can call too: protocols, the map, routes, plans with a dry run, and positions. AI agents get the same tools over MCP. They draft; a person signs.
+              Each screen here calls a public HTTP endpoint you can call too: protocols, the graph, routes, simulated plans and positions. The TypeScript SDK runs the same engine on viem. The MCP server prepares unsigned transactions for agents, and a person signs them.
             </p>
             <div className="mt-6 flex gap-3">
               <Link href="/developers" className="btn btn-dark btn-sm">
@@ -321,9 +323,9 @@ export default async function Home() {
           <div className="grid-ink pointer-events-none absolute inset-0 opacity-40" aria-hidden />
           <div className="relative flex flex-wrap items-end justify-between gap-6">
             <h2 className="display text-[44px] sm:text-[64px] lg:text-[80px]">
-              Your next move
+              Simulated first.
               <br />
-              runs across protocols.
+              Signed by you.
             </h2>
             <p className="eyebrow-dark absolute -top-8 left-0">Ready</p>
             <Link href="/composer" className="btn btn-primary">

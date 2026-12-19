@@ -8,7 +8,10 @@ import { short } from "@/lib/format";
 import { DocsToc } from "@/components/docs-toc";
 import { CopyButton } from "@/components/copy-button";
 
-export const metadata: Metadata = { title: "Docs" };
+export const metadata: Metadata = {
+  title: "Docs",
+  description: "How Netrona indexes Robinhood Chain protocols from factory events, builds a plan, simulates it with eth_simulateV1 and executes it atomically through NetronaRouter.",
+};
 
 const SECTIONS: Array<{ id: string; title: string; body: React.ReactNode }> = [
   {
@@ -16,9 +19,11 @@ const SECTIONS: Array<{ id: string; title: string; body: React.ReactNode }> = [
     title: "The short version",
     body: (
       <p>
-        Netrona wires the protocols of Robinhood Chain together. It learns
-        each protocol from its contracts, draws them on one map, and turns a
-        sequence of their actions into transactions for your wallet. Netrona
+        Netrona composes the protocols of Robinhood Chain. It indexes each
+        protocol from its factory events, links them in one protocol graph,
+        and turns a sequence of their actions into transactions for your
+        wallet, simulated first and executed atomically through NetronaRouter.
+        Netrona
         trades, lends and holds nothing itself: a swap happens in the pool, a
         deposit in the vault, each under the rules and fees of its owner.
       </p>
@@ -30,14 +35,16 @@ const SECTIONS: Array<{ id: string; title: string; body: React.ReactNode }> = [
     body: (
       <>
         <p>
-          Factory events are the starting point: new Uniswap V3 and V4 pools,
-          new Morpho Blue markets, and vaults from the Morpho vault factory.
-          Netrona keeps every market that touches a listed token and reads its
-          live state.
+          Factory events are the starting point: <code>PoolCreated</code> from
+          the Uniswap V3 factory, <code>Initialize</code> from the Uniswap V4
+          PoolManager, <code>CreateMarket</code> from Morpho Blue and{" "}
+          <code>CreateVaultV2</code> from the Morpho VaultV2Factory. Netrona
+          keeps every market that touches a listed token and reads its live
+          state.
         </p>
         <p>
           Fresh deployments get a second look for common interfaces (ERC-20,
-          ERC-721, ERC-1155, ERC-4626, proxy slots). When no plug-in can read
+          ERC-721, ERC-1155, ERC-4626, proxy slots). When no adapter can read
           a contract, it appears as found and offers no actions.
         </p>
       </>
@@ -69,15 +76,15 @@ const SECTIONS: Array<{ id: string; title: string; body: React.ReactNode }> = [
   },
   {
     id: "graph",
-    title: "Reading the map",
+    title: "Reading the graph",
     body: (
       <p>
-        Each token is a point on the map. Plug-ins draw wires between them for
-        every market: two for a pool (one each way), a deposit and a withdraw
-        for a vault, a supply for a lending market. A wire counts as ready when
-        a plug-in can build it and its market had liquidity at the indexed
-        block. Wires that fail either test are drawn faintly, and plans never
-        use them.
+        Each token is a node in the protocol graph. Adapters draw edges
+        between them for every market: two for a pool (one each way), a
+        deposit and a withdraw for an ERC-4626 vault, a supply for a Morpho
+        Blue market. An edge counts as executable when an adapter can build it
+        and its market had liquidity at the indexed block. Edges that fail
+        either test are drawn faintly, and plans never use them.
       </p>
     ),
   },
@@ -115,33 +122,39 @@ const SECTIONS: Array<{ id: string; title: string; body: React.ReactNode }> = [
           its own floor on what you receive. A step waits until the one before
           it is confirmed, and spends only what that step produced, so a
           shortfall cannot stop it. Should a later step fail, everything before
-          it is already complete and its tokens are in your wallet.
+          it is already complete and its tokens are in your wallet. Wallets
+          that support EIP-5792 receive the steps as one atomic{" "}
+          <code>wallet_sendCalls</code> batch.
         </p>
         <p>
-          <strong>As one transaction.</strong> Once the Netrona router is live
-          on this network, a whole branch can go out as a single transaction
-          that either completes in full or not at all. The router calls only
-          plug-ins on its allowlist, checks what each step returns, and holds
-          no tokens once the transaction ends.
+          <strong>As one transaction.</strong> A whole branch can go out as a
+          single <code>NetronaRouter.execute</code> call that completes in full
+          or reverts. It reverts after the plan&apos;s deadline, when a step
+          returns less than its <code>minOut</code>, or when the final amount
+          is below <code>minFinalOut</code>. The router calls only adapters on
+          its <code>isAdapter</code> allowlist, snapshots its balances first
+          and returns anything above them, so it holds no tokens once the
+          transaction ends.
         </p>
         <p>
-          You only ever approve the amount a step uses. An unlimited allowance
-          is never requested.
+          Every ERC-20 approval is for the exact amount a step uses. An
+          unlimited allowance is never requested.
         </p>
       </>
     ),
   },
   {
     id: "simulation",
-    title: "The dry run",
+    title: "Simulation",
     body: (
       <p>
         Every transaction in your plan is first played from your address on
-        the newest block using <code>eth_simulateV1</code>. You then see each
+        the newest block using <code>eth_simulateV1</code> with transfer
+        tracing. You then see each
         call, its gas, how every balance of yours changes, and any token that
         would leave for an address the plan never mentions. Signing stays
-        locked until that dry run succeeds. Prices may still shift between the
-        dry run and your transaction landing; the floor on each step is there
+        locked until that simulation succeeds. Prices may still shift between
+        the simulation and your transaction landing; the floor on each step is there
         for exactly that.
       </p>
     ),
@@ -153,18 +166,18 @@ const SECTIONS: Array<{ id: string; title: string; body: React.ReactNode }> = [
       <p>
         Protocols keep their own pool, vault and lending fees, and every quote
         already includes them. Sending step by step adds nothing for Netrona.
-        Sending a branch as one transaction through the Netrona router adds the
-        router fee, which the review shows before you sign and the contract
-        limits to 0.5%.
+        Sending a branch as one transaction through NetronaRouter adds the
+        router fee, read from <code>feeFor()</code> and shown in the review
+        before you sign. <code>MAX_FEE_BPS</code> caps it at 50 bps.
       </p>
     ),
   },
   {
     id: "adapters",
-    title: "Plug-ins",
+    title: "Adapters",
     body: (
       <p>
-        Anyone may write the plug-in for a protocol. A new one starts in the
+        Anyone may write the adapter for a protocol. A new one starts in the
         community tier, becomes tested when its fork tests pass against the
         live contracts, and becomes maintained once the maintainers take on
         keeping it current. The{" "}
@@ -202,7 +215,7 @@ export default function Docs() {
       <PageHeader
         eyebrow="Docs"
         title="Inside Netrona"
-        lede="What Netrona reads, how it builds a plan, how the plan reaches your wallet, and the lines it does not cross."
+        lede="How Netrona indexes protocols from factory events, builds a plan, simulates it with eth_simulateV1 and executes it through NetronaRouter."
       />
       <div className="grid grid-cols-[minmax(0,1fr)] gap-x-12 lg:grid-cols-[220px_minmax(0,1fr)]">
         <DocsToc items={toc} />

@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: allLive ? "New on Netrona" : "Coming 
 export default function SoonPage() {
   return (
     <div className="mx-auto max-w-[1280px] px-4 py-12 sm:px-6">
-      <PageHeader eyebrow={allLive ? "New" : "Coming soon"} title={allLive ? "Just switched on." : "On the workbench."} lede="Five additions, held to the rules everything else here follows: your signature on each transaction, approvals sized to the step, and numbers taken straight from the chain." />
+      <PageHeader eyebrow={allLive ? "New" : "Coming soon"} title={allLive ? "Just switched on." : "On the workbench."} lede="Five additions, held to the rules everything else here follows: your signature on each transaction, exact ERC-20 approvals sized to the step, and numbers read straight from chain state." />
       <FeatureCards />
     </div>
   );

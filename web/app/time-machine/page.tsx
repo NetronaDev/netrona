@@ -8,20 +8,23 @@ import { history } from "@/lib/server/features";
 import { flags } from "@/lib/config";
 
 export const revalidate = 300;
-export const metadata: Metadata = { title: "Time Machine" };
+export const metadata: Metadata = {
+  title: "Time Machine",
+  description: "Replay a Netrona plan against daily ERC-4626 share prices and pool prices read from Robinhood Chain events, beside holding the starting tokens.",
+};
 
 export default async function TimeMachinePage() {
   const live = flags.timeMachine && history().days.length >= 2;
   const run = live ? null : await timeMachinePreview();
   return (
     <div className="mx-auto max-w-[1280px] px-4 py-12 sm:px-6">
-      <PageHeader eyebrow="Time Machine" title="Replay a plan on past weeks." lede="Feed a plan the recent vault share prices and pool prices from Robinhood Chain, and set the outcome beside what holding your starting tokens would have done." />
+      <PageHeader eyebrow="Time Machine" title="Replay a plan on past weeks." lede="Run a plan against daily ERC-4626 share prices and pool prices read from Robinhood Chain events, and set the outcome beside what holding your starting tokens would have done." />
       {live ? (
         <TimeMachineView sample={await samplePlanWorkflow()} />
       ) : (
         <FeatureSoon
           id="timeMachine"
-          previewTitle="Example replay: 1,000 USDG split between Steakhouse USDG and ETH"
+          previewTitle="Example replay: 1,000 USDG split between Steakhouse USDG and Ethereum"
           preview={
             run ? (
               <div>

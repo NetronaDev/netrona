@@ -29,7 +29,7 @@ export async function ExplorerView({ tab }: { tab: "protocols" | "new" | "famili
       <PageHeader
         eyebrow={<AsOfBlock block={registry.block} at={indexMeta(registry).indexedAt} prefix="Protocols · block" />}
         title="What runs on Robinhood Chain"
-        lede="Each row comes straight from contracts on chain. Netrona records the facts, every description names its author, and nothing is scored or ranked."
+        lede="Each row is indexed from factory events and read from its contracts at the newest block. Netrona records the facts, every description names its author, and nothing is scored or ranked."
       />
 
       <nav aria-label="Explorer sections" className="scroll-x mb-6 flex gap-1 overflow-x-auto border-b border-line">

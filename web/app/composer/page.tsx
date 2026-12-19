@@ -8,7 +8,10 @@ import { shareStoreEnabled } from "@/lib/server/share-store";
 
 export const dynamic = "force-static";
 export const revalidate = 60;
-export const metadata: Metadata = { title: "Composer" };
+export const metadata: Metadata = {
+  title: "Composer",
+  description: "Compose swaps, ERC-4626 vault deposits and Morpho Blue supply into one plan, simulate it with eth_simulateV1, and execute it through NetronaRouter with a minimum output.",
+};
 
 const big = (s?: string) => {
   try {

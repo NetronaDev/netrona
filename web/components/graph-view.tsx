@@ -864,7 +864,7 @@ export function GraphView({ data }: { data: GraphData }) {
         </div>
 
         <p className="px-1 text-[12px] text-text-3">
-          {data.unsupported} further markets are tracked, waiting for a plug-in that can act on them. The whole map is available as JSON at{" "}
+          {data.unsupported} further markets are tracked, waiting for an adapter that can act on them. The whole map is available as JSON at{" "}
           <Link href="/api/v1/graph" className="font-mono underline decoration-line-strong underline-offset-2 hover:text-text">
             /api/v1/graph
           </Link>

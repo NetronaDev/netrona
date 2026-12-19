@@ -22,7 +22,10 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await params;
   const p = snapshot.protocols.find((x) => x.id === id);
-  return { title: p?.name ?? "Protocol" };
+  return {
+    title: p?.name ?? "Protocol",
+    ...(p && { description: `${p.name} on Robinhood Chain: contracts, markets and executable actions, indexed by Netrona from chain state.` }),
+  };
 }
 
 export default async function ProtocolPage({ params }: { params: Promise<{ id: string }> }) {
@@ -156,7 +159,7 @@ export default async function ProtocolPage({ params }: { params: Promise<{ id: s
                 )}
               </div>
             )}
-            <p className="mt-4 border-t border-line pt-3 text-[12.5px] text-text-3">Wired in from public contracts, with no listing deal.</p>
+            <p className="mt-4 border-t border-line pt-3 text-[12.5px] text-text-3">Indexed from public contracts, with no listing deal.</p>
           </section>
         </aside>
       </div>

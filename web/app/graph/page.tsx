@@ -7,7 +7,10 @@ import { protocolGraph, getRegistry, indexMeta } from "@/lib/server/data";
 
 export const dynamic = "force-static";
 export const revalidate = 60;
-export const metadata: Metadata = { title: "Protocol graph" };
+export const metadata: Metadata = {
+  title: "Protocol graph",
+  description: "The protocol graph of Robinhood Chain: tokens as nodes, Uniswap pools, Morpho Blue markets and ERC-4626 vaults as edges, every path quoted on chain.",
+};
 
 /**
  * Compact form of the protocol graph for the browser: listed tokens are nodes, each protocol is a node, and vault
@@ -82,8 +85,8 @@ export default async function GraphPage() {
       <div className="mb-6 flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
         <div className="max-w-2xl">
           <p className="eyebrow mb-2"><AsOfBlock block={registry.block} at={indexMeta(registry).indexedAt} prefix="Protocol map · block" /></p>
-          <h1 className="display text-[34px] sm:text-[46px]">Where the wires run</h1>
-          <p className="mt-3 text-[15px] text-text-2">Tokens are the junctions, protocols the wires between them. Point at a token to light up its markets, or choose two to list every path linking them, each priced on chain right now.</p>
+          <h1 className="display text-[34px] sm:text-[46px]">The protocol graph</h1>
+          <p className="mt-3 text-[15px] text-text-2">Tokens are nodes and protocol markets are the edges between them. Point at a token to light up its markets, or choose two to list every path linking them, each quoted on chain right now.</p>
         </div>
         <dl className="grid w-full grid-cols-2 gap-px overflow-hidden rounded-xl border border-line bg-line sm:w-auto sm:grid-cols-4">
           {stats.map(([k, v]) => (
