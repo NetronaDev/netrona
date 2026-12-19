@@ -19,8 +19,9 @@ const SECTIONS: Array<{ id: string; title: string; body: React.ReactNode }> = [
     title: "The short version",
     body: (
       <p>
-        Netrona composes the protocols of Robinhood Chain. It indexes each
-        protocol from its factory events, links them in one protocol graph,
+        Netrona wires every Robinhood Chain protocol with public contracts
+        together. It indexes each protocol from its factory events, links
+        them in one protocol graph,
         and turns a sequence of their actions into transactions for your
         wallet, simulated first and executed atomically through NetronaRouter.
         Netrona

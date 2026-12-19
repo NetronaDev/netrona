@@ -56,12 +56,12 @@ export default async function Home() {
           <div className="stagger">
             <p className="eyebrow mb-5">Protocol composition · Robinhood Chain</p>
             <h1 className="display text-[44px] sm:text-[64px] lg:text-[72px] xl:text-[84px]">
-              Atomic DeFi plans
+              Every Robinhood Chain protocol,
               <br />
-              <span className="text-accent">on Robinhood Chain.</span>
+              <span className="text-accent">wired together.</span>
             </h1>
             <p className="mt-6 max-w-[520px] text-[16.5px] text-text-2">
-              Netrona composes Uniswap swaps, <span className="whitespace-nowrap">ERC-4626</span> vault deposits and Morpho Blue supply into one plan. Each plan is simulated with eth_simulateV1 on the newest block, then NetronaRouter executes each branch as one atomic transaction that reverts below your minimum output.
+              Netrona finds protocols from their own factory contracts, with no listing needed: Uniswap V3 and V4, Morpho Blue, <span className="whitespace-nowrap">ERC-4626</span> vaults and V2 or V3 compatible DEXes. It joins their actions into one plan, simulates it with eth_simulateV1 on the newest block, and executes each branch atomically in one NetronaRouter transaction.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Link href="/composer" className="btn btn-primary">
@@ -323,9 +323,9 @@ export default async function Home() {
           <div className="grid-ink pointer-events-none absolute inset-0 opacity-40" aria-hidden />
           <div className="relative flex flex-wrap items-end justify-between gap-6">
             <h2 className="display text-[44px] sm:text-[64px] lg:text-[80px]">
-              Simulated first.
+              Every protocol.
               <br />
-              Signed by you.
+              One plan.
             </h2>
             <p className="eyebrow-dark absolute -top-8 left-0">Ready</p>
             <Link href="/composer" className="btn btn-primary">

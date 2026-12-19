@@ -20,9 +20,9 @@ export default async function OG() {
           <span style={{ fontSize: 40, letterSpacing: 6 }}>NETRONA</span>
         </div>
         <div style={{ display: "flex", flexDirection: "column" }}>
-          <span style={{ fontSize: 76, lineHeight: 1.02, textTransform: "uppercase", letterSpacing: -1 }}>Atomic DeFi plans</span>
-          <span style={{ fontSize: 76, lineHeight: 1.02, textTransform: "uppercase", color: "#ff6b2c" }}>on Robinhood Chain.</span>
-          <span style={{ marginTop: 28, fontSize: 28, color: "#a3abbd" }}>NetronaRouter · eth_simulateV1 · Uniswap V3 · Morpho Blue · ERC-4626</span>
+          <span style={{ fontSize: 66, lineHeight: 1.04, textTransform: "uppercase", letterSpacing: -1 }}>Every Robinhood Chain</span>
+          <span style={{ fontSize: 66, lineHeight: 1.04, textTransform: "uppercase", color: "#ff6b2c" }}>protocol, wired together.</span>
+          <span style={{ marginTop: 28, fontSize: 26, color: "#a3abbd" }}>Factory discovery · eth_simulateV1 · atomic NetronaRouter execution</span>
         </div>
         <div style={{ display: "flex", gap: 36, fontSize: 26, color: "#a3abbd" }}>
           <span>{registry.protocols.length} protocols indexed</span>
