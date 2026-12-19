@@ -1,0 +1,10 @@
+{
+  "automation": "0x16b3CeD62C79CFb1AB8C231e8A246f15028944AE",
+  "chainId": 4663,
+  "erc4626Adapter": "0xe23B3EaD8d652be0954C7A32a1caAcEC1cb6c23e",
+  "morphoBlueAdapter": "0xfd6ea91019c7c8e36694d018FBD78cD00af9b371",
+  "registry": "0x2FE0bEE0A2e32350a04FecB61Ba5FedAd625d633",
+  "router": "0xA3b33Ce03A2A1c06FCf3D008C6f2893Beeb35A03",
+  "uniswapV3Adapter": "0x902b1702b9DfB22D4F12c7248Dde1C3039F3F955",
+  "uniswapV4Adapter": "0xa889c07832E52F64Afa6C9f5d45dA14cFC0D9A42"
+}

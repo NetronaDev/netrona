@@ -13,6 +13,12 @@ vi.mock("@/lib/server/data", async (orig) => {
   const m = await orig<typeof import("@/lib/server/data")>();
   return { ...m, getRegistry: async () => m.snapshot };
 });
+// No chain in tests: every RPC call fails at once, so a route that reads the deployed contracts answers from its fallback.
+vi.mock("@/lib/server/rpc", async (orig) => {
+  const m = await orig<typeof import("@/lib/server/rpc")>();
+  const offline = new Proxy({}, { get: () => () => Promise.reject(new Error("no chain in tests")) });
+  return { ...m, rpc: () => offline };
+});
 const askForDraft = vi.fn();
 vi.mock("@/lib/server/say", () => ({ SAY_MODEL: "claude-opus-5-5", sayKeySet: () => Boolean(process.env.ANTHROPIC_API_KEY), askForDraft: (...a: unknown[]) => askForDraft(...a) }));
 
