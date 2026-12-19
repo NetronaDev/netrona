@@ -3,9 +3,11 @@
   "tagline": "Robinhood Chain protocols, wired together.",
   "description": "Wire swaps, vault deposits and lending on Robinhood Chain into one plan, rehearse it on the newest block, and sign it in your own wallet.",
   "platformTicker": "",
-  "x": null,
-  "site": "https://netrona.vercel.app",
+  "x": "https://x.com/netroname",
+  "site": "https://netrona.me",
   "siteAliases": [
+    "https://www.netrona.me",
+    "https://netrona.vercel.app",
     "https://netrona-rh.vercel.app",
     "https://nexora-rh.vercel.app"
   ],

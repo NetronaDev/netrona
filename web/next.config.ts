@@ -1,7 +1,12 @@
+import path from "node:path";
 import type { NextConfig } from "next";
 import project from "../project.config.json";
 
 const config: NextConfig = {
+  // Self-hosted builds (NEXT_OUTPUT=standalone) ship server.js with only the traced dependencies; Vercel ignores this.
+  ...(process.env.NEXT_OUTPUT === "standalone"
+    ? { output: "standalone" as const, outputFileTracingRoot: path.join(__dirname, "..") }
+    : {}),
   transpilePackages: ["@netrona/sdk"],
   poweredByHeader: false,
   images: { formats: ["image/avif", "image/webp"] },
