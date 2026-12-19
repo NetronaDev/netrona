@@ -9,7 +9,7 @@ import {NetronaStrategyFactory} from "../src/features/NetronaStrategyFactory.sol
 import {NetronaStrategyVault} from "../src/features/NetronaStrategyVault.sol";
 import {ICuratedList, INetronaRegistryView} from "../src/features/IFeatureExternal.sol";
 import {MockERC20, MockVault} from "./mocks/Mocks.sol";
-import {CappedVault} from "./mocks/FeatureMocks.sol";
+import {CappedVault, ZeroMaxVault, RefusingVault} from "./mocks/FeatureMocks.sol";
 
 contract StrategyBase is Test {
     NetronaRegistry registry;
@@ -190,6 +190,55 @@ contract StrategyVaultTest is StrategyBase {
         v.lowerFee(500);
         vm.stopPrank();
         assertEq(v.feeBps(), 500);
+    }
+
+    function _vaultOver(address a, address b) internal returns (NetronaStrategyVault v) {
+        vm.startPrank(admin);
+        list.setCurated(a, true);
+        list.setCurated(b, true);
+        vm.stopPrank();
+        uint256 wid = _publish(creator);
+        address[] memory ts = new address[](2);
+        ts[0] = a;
+        ts[1] = b;
+        uint16[] memory ws = new uint16[](2);
+        ws[0] = 5_000;
+        ws[1] = 5_000;
+        vm.prank(creator);
+        v = NetronaStrategyVault(factory.create(wid, IERC20(address(usdg)), ts, ws, 0, "x", "x"));
+    }
+
+    /// Morpho Vault V2 reports 0 from every max function and still serves deposits and withdrawals.
+    function test_targetsReportingZeroMaxStillInvestAndPayBack() public {
+        ZeroMaxVault z1 = new ZeroMaxVault(IERC20(address(usdg)));
+        ZeroMaxVault z2 = new ZeroMaxVault(IERC20(address(usdg)));
+        NetronaStrategyVault v = _vaultOver(address(z1), address(z2));
+        _deposit(v, alice, 1_000e6);
+        assertEq(usdg.balanceOf(address(v)), 0, "nothing left idle");
+        assertEq(z1.previewRedeem(z1.balanceOf(address(v))), 500e6);
+        assertEq(z2.previewRedeem(z2.balanceOf(address(v))), 500e6);
+        assertGt(v.maxRedeem(alice), 0, "the position counts as liquidity");
+        vm.prank(alice);
+        v.withdraw(300e6, alice, alice);
+        assertEq(usdg.balanceOf(alice), 300e6);
+        vm.startPrank(alice);
+        v.redeem(v.balanceOf(alice), alice, alice);
+        vm.stopPrank();
+        assertApproxEqAbs(usdg.balanceOf(alice), 1_000e6, 2, "everything comes back");
+        assertEq(z1.balanceOf(address(v)) + z2.balanceOf(address(v)), 0, "both positions emptied");
+    }
+
+    /// A target that refuses a deposit leaves its part idle instead of blocking the whole deposit.
+    function test_refusingTargetLeavesItsPartIdle() public {
+        RefusingVault r = new RefusingVault(IERC20(address(usdg)));
+        NetronaStrategyVault v = _vaultOver(address(r), address(t1));
+        _deposit(v, alice, 1_000e6);
+        assertEq(usdg.balanceOf(address(v)), 500e6, "the refused half stays idle");
+        assertEq(t1.previewRedeem(t1.balanceOf(address(v))), 500e6);
+        vm.startPrank(alice);
+        v.redeem(v.balanceOf(alice), alice, alice);
+        vm.stopPrank();
+        assertApproxEqAbs(usdg.balanceOf(alice), 1_000e6, 2);
     }
 
     function test_cappedTargetLeavesTheRestIdle() public {

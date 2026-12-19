@@ -227,6 +227,8 @@ contract NetronaStrategyVault is ERC4626, ReentrancyGuard {
 
     /// Pull `assets`, split them across the targets by weight (what a target will not take stays idle) and return the
     /// shares the value really added is worth at the price before the deposit.
+    /// A non-zero `maxDeposit` caps a target's part. Zero is not taken as a refusal: Morpho Vault V2 always reports 0
+    /// there, so the deposit is attempted, and a target that reverts leaves its part idle.
     function _depositFor(uint256 assets, address) internal returns (uint256 shares) {
         if (assets == 0) revert ZeroAmount();
         uint256 t0 = totalAssets();
@@ -240,10 +242,10 @@ contract NetronaStrategyVault is ERC4626, ReentrancyGuard {
             left -= amt;
             IERC4626 t = IERC4626(_targets[i]);
             uint256 cap = t.maxDeposit(address(this));
-            if (amt > cap) amt = cap;
+            if (cap != 0 && amt > cap) amt = cap;
             if (amt == 0) continue;
             a.forceApprove(address(t), amt);
-            t.deposit(amt, address(this));
+            try t.deposit(amt, address(this)) {} catch {}
             a.forceApprove(address(t), 0);
         }
         uint256 t1 = totalAssets();
@@ -252,19 +254,40 @@ contract NetronaStrategyVault is ERC4626, ReentrancyGuard {
         if (shares == 0) revert ZeroAmount();
     }
 
-    /// Make sure `assets` sit idle: take what is missing from the targets in order.
+    /// Make sure `assets` sit idle: take what is missing from the targets in order. A target that cannot pay its part
+    /// right now is skipped and the next one is asked.
     function _pull(uint256 assets) internal {
-        uint256 idle = IERC20(asset()).balanceOf(address(this));
+        IERC20 a = IERC20(asset());
+        uint256 idle = a.balanceOf(address(this));
         if (idle >= assets) return;
-        uint256 need = assets - idle;
-        for (uint256 i; i < _targets.length && need > 0; ++i) {
+        for (uint256 i; i < _targets.length; ++i) {
+            idle = a.balanceOf(address(this));
+            if (idle >= assets) return;
             IERC4626 t = IERC4626(_targets[i]);
-            uint256 take = Math.min(need, t.maxWithdraw(address(this)));
-            if (take == 0) continue;
-            t.withdraw(take, address(this), address(this));
-            need -= take;
+            uint256 s = t.balanceOf(address(this));
+            if (s == 0) continue;
+            uint256 m = t.maxWithdraw(address(this));
+            uint256 need = assets - idle;
+            if (m == 0 && need >= t.previewRedeem(s)) {
+                // the whole position is needed: redeem every share, so rounding cannot ask for one share too many
+                try t.redeem(s, address(this), address(this)) {} catch {}
+            } else {
+                uint256 take = Math.min(need, m == 0 ? t.previewRedeem(s) : m);
+                if (take == 0) continue;
+                try t.withdraw(take, address(this), address(this)) {} catch {}
+            }
         }
-        if (need > 0) revert NotEnoughLiquidity(need);
+        idle = a.balanceOf(address(this));
+        if (idle < assets) revert NotEnoughLiquidity(assets - idle);
+    }
+
+    /// What this vault can take out of a target: its `maxWithdraw`, or, when that reads 0 (Morpho Vault V2 always
+    /// reports 0), the value of the position. A withdrawal the target cannot serve reverts and is skipped by `_pull`.
+    function _withdrawable(IERC4626 t) internal view returns (uint256) {
+        uint256 m = t.maxWithdraw(address(this));
+        if (m != 0) return m;
+        uint256 s = t.balanceOf(address(this));
+        return s == 0 ? 0 : t.previewRedeem(s);
     }
 
     function _lossSince(uint256 t0) internal view returns (uint256) {
@@ -280,7 +303,7 @@ contract NetronaStrategyVault is ERC4626, ReentrancyGuard {
     function _liquidity() internal view returns (uint256 liq) {
         liq = IERC20(asset()).balanceOf(address(this));
         for (uint256 i; i < _targets.length; ++i) {
-            liq += IERC4626(_targets[i]).maxWithdraw(address(this));
+            liq += _withdrawable(IERC4626(_targets[i]));
         }
     }
 

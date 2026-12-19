@@ -130,3 +130,48 @@ contract CappedVault is ERC4626 {
         return t >= cap ? 0 : cap - t;
     }
 }
+
+/// Vault that reports 0 from maxDeposit, maxMint, maxWithdraw and maxRedeem yet serves every call, like Morpho Vault V2.
+contract ZeroMaxVault is ERC4626 {
+    constructor(IERC20 asset_) ERC20("Zero Max Vault", "zVLT") ERC4626(asset_) {}
+
+    function maxDeposit(address) public pure override returns (uint256) {
+        return 0;
+    }
+
+    function maxMint(address) public pure override returns (uint256) {
+        return 0;
+    }
+
+    function maxWithdraw(address) public pure override returns (uint256) {
+        return 0;
+    }
+
+    function maxRedeem(address) public pure override returns (uint256) {
+        return 0;
+    }
+
+    function deposit(uint256 assets, address receiver) public override returns (uint256 shares) {
+        shares = previewDeposit(assets);
+        _deposit(_msgSender(), receiver, assets, shares);
+    }
+
+    function withdraw(uint256 assets, address receiver, address owner) public override returns (uint256 shares) {
+        shares = previewWithdraw(assets);
+        _withdraw(_msgSender(), receiver, owner, assets, shares);
+    }
+
+    function redeem(uint256 shares, address receiver, address owner) public override returns (uint256 assets) {
+        assets = previewRedeem(shares);
+        _withdraw(_msgSender(), receiver, owner, assets, shares);
+    }
+}
+
+/// Vault that refuses every deposit and withdrawal (a gated or paused target).
+contract RefusingVault is ERC4626 {
+    constructor(IERC20 asset_) ERC20("Refusing Vault", "rVLT") ERC4626(asset_) {}
+
+    function deposit(uint256, address) public pure override returns (uint256) {
+        revert("closed");
+    }
+}
