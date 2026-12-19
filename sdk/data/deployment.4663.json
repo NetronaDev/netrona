@@ -7,5 +7,13 @@
   "router": "0xA3b33Ce03A2A1c06FCf3D008C6f2893Beeb35A03",
   "uniswapV3Adapter": "0x902b1702b9DfB22D4F12c7248Dde1C3039F3F955",
   "uniswapV4Adapter": "0xa889c07832E52F64Afa6C9f5d45dA14cFC0D9A42",
-  "startBlock": 141761239
+  "startBlock": 141761239,
+  "curatedList": "0xa2dfeec984E5909300e6b09313024DDa5877081b",
+  "curatedListBlock": 142112977,
+  "positionGuard": "0xa582A54a3EbC6e4b46113e36938CCd73FaaBA175",
+  "positionGuardBlock": 142112991,
+  "yieldRotator": "0xAcCEBF6ddBE1FA3264DFA21Bdf338EC02fB9ADcB",
+  "yieldRotatorBlock": 142113016,
+  "strategyFactory": "0xcd254791DE06f7768d751F8b2BfDBF5e9dF42f7E",
+  "strategyFactoryBlock": 142113046
 }
