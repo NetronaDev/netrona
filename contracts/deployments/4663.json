@@ -17,5 +17,13 @@
   "uniswapV3Adapter": "0x902b1702b9DfB22D4F12c7248Dde1C3039F3F955",
   "uniswapV4Adapter": "0xa889c07832E52F64Afa6C9f5d45dA14cFC0D9A42",
   "yieldRotator": "0xAcCEBF6ddBE1FA3264DFA21Bdf338EC02fB9ADcB",
-  "yieldRotatorBlock": 142113016
+  "yieldRotatorBlock": 142113016,
+  "orbioExchangeAdapter": "0x8009FBE6B8674966590Bd39c8bfD6a6c5dD277a4",
+  "orbioExchangeAdapterBlock": 142729305,
+  "deltaVaultAdapter": "0xaf731e16F6F36b9bEb0d015B813F9678783E8E9e",
+  "deltaVaultAdapterBlock": 142729323,
+  "uniswapV4PonsAdapter": "0x27771Db519a767c70fFc3a991e9C0e7a60fdD932",
+  "uniswapV4PonsAdapterBlock": 142729341,
+  "uniswapV4PonsV2Adapter": "0x2dbA529a08247006e348E8D03FACd693311a0EBc",
+  "uniswapV4PonsV2AdapterBlock": 142729353
 }
