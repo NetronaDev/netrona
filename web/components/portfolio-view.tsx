@@ -55,6 +55,20 @@ type Pos =
       debt: string;
       collateral: string;
       collateralToken: string;
+    }
+  | {
+      kind: "delta-stake";
+      protocolId: "delta";
+      marketId: string;
+      name: string;
+      token0: string;
+      token1: string;
+      staked: string;
+      wallet: string;
+      amount0: string;
+      amount1: string;
+      rewardToken: string;
+      reward: string;
     };
 type Report = {
   user: string;
@@ -86,9 +100,14 @@ const GROUP: Record<
     href: "/explorer/morpho-blue",
     next: ["/composer?protocol=morpho-blue", "Supply more"],
   },
+  delta: {
+    name: "Delta vaults",
+    icon: "Delta",
+    href: "/explorer/delta",
+  },
   "test-vaults": { name: "Netrona test vaults", icon: "Test Vaults" },
 };
-const ORDER = ["wallet", "morpho-vaults", "morpho-blue", "test-vaults"];
+const ORDER = ["wallet", "morpho-vaults", "morpho-blue", "delta", "test-vaults"];
 
 /** What a lookup shows, so the empty page explains itself before anyone connects. */
 const WHAT = [
@@ -100,7 +119,7 @@ const WHAT = [
     t: "Vaults and lending",
     d: IS_TESTNET
       ? "Vault shares and the assets they are worth now."
-      : "Shares in Morpho vaults, and Morpho Blue deposits, loans and collateral.",
+      : "Shares in Morpho and Delta vaults, and Morpho Blue deposits, loans and collateral.",
   },
   ...(IS_TESTNET
     ? []
@@ -136,13 +155,13 @@ export function PortfolioView({
   const [action, setAction] = useState<{ title: string; error?: string } | null>(null);
   const owner = !!account && !!rep && account.toLowerCase() === rep.user.toLowerCase();
 
-  /** Morpho Blue: prepared and simulated on the server from a fresh read, then sent from the wallet. */
-  const lend = async (marketId: string, kind: "withdraw" | "close", title: string) => {
+  /** Morpho Blue and Delta: prepared and simulated on the server from a fresh read, then sent from the wallet. */
+  const prepared = async (path: "lending" | "delta", marketId: string, kind: string, title: string) => {
     setBusy(`${marketId}:${kind}`);
     setAction({ title });
     runner.reset();
     try {
-      const r = await fetch("/api/v1/lending/prepare", {
+      const r = await fetch(`/api/v1/${path}/prepare`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ user: account, marketId, action: kind }),
@@ -158,10 +177,10 @@ export function PortfolioView({
       setBusy(null);
     }
   };
-  const lendButton = (marketId: string, kind: "withdraw" | "close", label: string, title: string) =>
+  const lendButton = (marketId: string, kind: "withdraw" | "close" | "claim", label: string, title: string, path: "lending" | "delta" = "lending") =>
     owner && !viewingOther ? (
       <button
-        onClick={() => lend(marketId, kind, title)}
+        onClick={() => prepared(path, marketId, kind, title)}
         disabled={!!busy || runner.running}
         className="btn btn-secondary btn-sm mt-2"
       >
@@ -543,6 +562,44 @@ export function PortfolioView({
                                   )}{" "}
                                   {tok(p.collateralToken)?.symbol}
                                 </span>
+                              </span>
+                            </>
+                          )}
+                          {p.kind === "delta-stake" && (
+                            <>
+                              <span className="min-w-0">
+                                <span className="block truncate font-medium">
+                                  {p.name}
+                                </span>
+                                <span className="num block text-[12px] text-text-3">
+                                  {BigInt(p.staked) > 0n && `${amount(p.staked, 18)} shares staked`}
+                                  {BigInt(p.staked) > 0n && BigInt(p.wallet) > 0n && ", "}
+                                  {BigInt(p.wallet) > 0n && `${amount(p.wallet, 18)} not staked, earning nothing`}
+                                  {BigInt(p.staked) === 0n && BigInt(p.wallet) === 0n && "Reward left to claim"}
+                                </span>
+                                <span className="flex flex-wrap gap-2">
+                                  {BigInt(p.staked) + BigInt(p.wallet) > 0n &&
+                                    lendButton(p.marketId, "withdraw", "Withdraw all", `Withdraw from ${p.name}`, "delta")}
+                                  {BigInt(p.reward) > 0n &&
+                                    lendButton(p.marketId, "claim", "Claim reward", `Claim the reward of ${p.name}`, "delta")}
+                                </span>
+                              </span>
+                              <span className="num shrink-0 text-right">
+                                {BigInt(p.amount0) + BigInt(p.amount1) > 0n && (
+                                  <>
+                                    <span className="block">
+                                      {amount(p.amount0, tok(p.token0)?.decimals ?? 18)} {tok(p.token0)?.symbol}
+                                    </span>
+                                    <span className="block">
+                                      {amount(p.amount1, tok(p.token1)?.decimals ?? 18)} {tok(p.token1)?.symbol}
+                                    </span>
+                                  </>
+                                )}
+                                {BigInt(p.reward) > 0n && (
+                                  <span className="block text-[12px] text-up">
+                                    Reward {amount(p.reward, tok(p.rewardToken)?.decimals ?? 18)} {tok(p.rewardToken)?.symbol ?? "WETH"}
+                                  </span>
+                                )}
                               </span>
                             </>
                           )}

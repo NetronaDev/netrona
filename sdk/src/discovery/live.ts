@@ -27,7 +27,7 @@ export async function advanceRegistry(client: PublicClient, base: Registry, opts
     const known = new Set(base.markets.map((m) => m.id.toLowerCase()));
     const fresh = delta.markets.filter((m) => !known.has(m.id.toLowerCase()));
     markets = [...base.markets, ...fresh];
-    for (const k of ["uniswapV3ListedCandidates", "uniswapV3ListedPools", "uniswapV4ListedCandidates", "uniswapV4ListedPools", "morphoMarkets", "morphoListedMarkets", "morphoVaults"] as const) {
+    for (const k of ["uniswapV3ListedCandidates", "uniswapV3ListedPools", "uniswapV4ListedCandidates", "uniswapV4ListedPools", "morphoMarkets", "morphoListedMarkets", "morphoVaults", "deltaVaults", "deltaListedVaults"] as const) {
       stats[k] = (stats[k] ?? 0) + (delta.stats[k] ?? 0);
     }
   }

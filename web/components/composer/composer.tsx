@@ -45,7 +45,7 @@ function stepSummary(s: WorkflowStep, data: ComposerData): string {
   }
 }
 
-const PROTOCOL_NAME: Record<string, string> = { "uniswap-v3": "Uniswap", "uniswap-v4": "Uniswap", "morpho-vaults": "Morpho Vaults", "morpho-blue": "Morpho Blue", orbio: "Orbio" };
+const PROTOCOL_NAME: Record<string, string> = { "uniswap-v3": "Uniswap", "uniswap-v4": "Uniswap", "morpho-vaults": "Morpho Vaults", "morpho-blue": "Morpho Blue", orbio: "Orbio", delta: "Delta" };
 
 /** What a step acts on, for its node: the protocol's logo, or for a best-route swap the token it ends in. */
 function stepMark(s: WorkflowStep, data: ComposerData): { protocol?: string; token?: { symbol: string; address: string } } {
@@ -197,6 +197,13 @@ function ComposerWorkspace({ data, params }: { data: ComposerData; params: Pick<
     const byId = tpls.find((x) => x.id === params.get("template"));
     if (byId) return { wf: byId.wf(), msg: fail };
     const p = params.get("protocol");
+    // Delta: stake ETH in the Delta vault that holds the most liquidity (a vault takes either of its two tokens; ETH goes in as WETH)
+    const deltaVault = p === "delta" ? data.vaults.find((v) => v.delta && !v.minor) : undefined;
+    if (deltaVault) return { wf: { ...blank(`ETH into ${deltaVault.label}`), input: { token: zeroAddress, amount: "0.01" }, branches: [{ shareBps: 10_000, steps: [{ id: "s1", action: "deposit", vault: deltaVault.address as Address }] }] }, msg: fail };
+    // Orbio sells CREDIT for USDG: open that swap, best price (Orbio's book or the Uniswap pools, whichever pays more).
+    const credit = p === "orbio" ? data.tokens.find((x) => x.symbol === "CREDIT") : undefined;
+    const usdg = data.tokens.find((x) => x.symbol === "USDG");
+    if (credit && usdg) return { wf: { ...blank("USDG to CREDIT"), input: { token: usdg.address as Address, amount: "1000" }, branches: [{ shareBps: 10_000, steps: [{ id: "s1", action: "swap", tokenOut: credit.address as Address, via: "best" }] }] }, msg: fail };
     const pick = p === "morpho-blue" ? tpls.find((x) => x.id === "split") : p === "morpho-vaults" ? tpls.find((x) => x.id === "eth-vault") : tpls[0];
     return { wf: pick ? pick.wf() : null, msg: fail };
   });
@@ -383,7 +390,10 @@ function ComposerWorkspace({ data, params }: { data: ComposerData; params: Pick<
   useEffect(() => {
     if (!rf) return;
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const id = requestAnimationFrame(() => rf.fitView({ padding: vertical ? 0.3 : 0.2, maxZoom: 1, duration: reduce ? 0 : 300 }));
+    // Two frames: the new positions (a layout switch to vertical on a phone) reach the canvas a render after this effect.
+    let id = requestAnimationFrame(() => {
+      id = requestAnimationFrame(() => rf.fitView({ padding: vertical ? 0.3 : 0.2, maxZoom: 1, duration: reduce ? 0 : 300 }));
+    });
     return () => cancelAnimationFrame(id);
   }, [rf, nodes.length, vertical]);
 

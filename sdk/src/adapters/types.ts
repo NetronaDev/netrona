@@ -27,8 +27,8 @@ export interface AdapterSpec {
   stepwiseOnly?: ActionKind[];
   /** actions whose direct transaction can take native ETH as msg.value (no separate wrap first) */
   nativeActions?: ActionKind[];
-  /** data for the on-chain adapter inside NetronaRouter (atomic mode) */
-  encodeRouterData(edge: Edge, market: Market): Hex;
+  /** data for the on-chain adapter inside NetronaRouter (atomic mode); `leg` carries the quote when the plan has one */
+  encodeRouterData(edge: Edge, market: Market, leg?: RouterLeg): Hex;
   /** direct transaction against the protocol (stepwise mode, no Netrona contract involved) */
   buildDirect(edge: Edge, market: Market, p: DirectParams): DirectTx;
   /** approval the direct transaction needs, if any */
@@ -45,6 +45,15 @@ export type QuoteContext = {
   range?: "full" | number;
   /** slippage the step must respect, in basis points (addLiquidity sets its own minimums) */
   slippageBps?: number;
+};
+
+/** The quoted step an adapter encodes router data for (atomic mode). */
+export type RouterLeg = {
+  amountIn: bigint;
+  expectedOut: bigint;
+  slippageBps: number;
+  /** Quote.extra of this step */
+  extra?: Record<string, string>;
 };
 
 export type DirectParams = {

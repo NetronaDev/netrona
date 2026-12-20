@@ -139,6 +139,15 @@ export function validateWorkflow(input: unknown, reg: Registry, opts: { automati
           break;
         }
         case "deposit": {
+          const delta = reg.markets.find((m) => m.kind === "delta-vault" && m.address?.toLowerCase() === s.vault.toLowerCase());
+          if (delta) {
+            // a Delta deposit takes either of the vault's two tokens and ends staked in its farm
+            if (!delta.tokens.some((t) => t.toLowerCase() === curErc.toLowerCase())) {
+              issues.push({ level: "error", path, message: `This Delta vault takes ${delta.tokens.map((t) => tokenLabel(reg, t)).join(" or ")}, but the step receives ${here}. Add a swap first.` });
+            }
+            cur = "position";
+            break;
+          }
           const v = reg.markets.find((m) => m.kind === "erc4626-vault" && m.address?.toLowerCase() === s.vault.toLowerCase());
           if (!v) issues.push({ level: "error", path, message: "Vault is not in the registry." });
           else if (!curated(v.address!)) issues.push({ level: "error", path, message: OFF_LIST });
@@ -149,6 +158,12 @@ export function validateWorkflow(input: unknown, reg: Registry, opts: { automati
           break;
         }
         case "withdraw": {
+          const delta = reg.markets.find((m) => m.kind === "delta-vault" && m.address?.toLowerCase() === s.vault.toLowerCase());
+          if (delta) {
+            if (s.vault.toLowerCase() !== cur.toLowerCase()) issues.push({ level: "error", path, message: `Withdraw needs shares of this vault, but the step receives ${here}.` });
+            cur = delta.tokens[0]!;
+            break;
+          }
           const v = reg.markets.find((m) => m.kind === "erc4626-vault" && m.address?.toLowerCase() === s.vault.toLowerCase());
           if (!v) issues.push({ level: "error", path, message: "Vault is not in the registry." });
           else if (!curated(v.address!)) issues.push({ level: "error", path, message: OFF_LIST });

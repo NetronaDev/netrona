@@ -77,6 +77,8 @@ const MAINNET_ADDR = {
   ORBIO_EXCHANGE: getAddress("0x6951ffd32630b05e06f50062aea801625a58ebc0"),
   /** Orbio Credit (CREDIT), 6 decimals, 1 CREDIT = 1 USD of Orbio AI usage */
   ORBIO_CREDIT: getAddress("0xe33322da1380e61e5ae5dfb21e7f62924c73004c"),
+  /** Delta (deltaliquidity.app) VaultFactory: stake vaults, one full-range Uniswap V3 position each; no verified source, not a proxy (read from bytecode and simulation, 2026-12-20) */
+  DELTA_VAULT_FACTORY: getAddress("0x68EDc4948F60D21c4a7Dcbb8Ed4500cE6D0b153c"),
 } as const satisfies Record<string, Address>;
 
 /**

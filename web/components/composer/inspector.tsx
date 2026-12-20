@@ -50,7 +50,7 @@ export function Inspector({
               ))}
             </optgroup>
             <optgroup label="Vault shares you hold">
-              {data.vaults.filter((v) => !v.minor || lc(v.address) === lc(wf.input.token)).map((v) => (
+              {data.vaults.filter((v) => !v.delta && (!v.minor || lc(v.address) === lc(wf.input.token))).map((v) => (
                 <option key={v.address} value={v.address}>
                   {v.label} shares
                 </option>
@@ -231,8 +231,15 @@ export function Inspector({
           value={step.vault}
           onChange={(v) => set({ vault: v as Address })}
           data={data}
-          fits={(v) => (step.action === "deposit" ? lc(v.asset) === recvErc : lc(v.address) === lc(receives))}
-          hint={step.action === "deposit" ? `Vaults that take ${symbolOf(receives, data)} are listed first.` : "Withdraw needs shares of the vault the step receives."}
+          fits={(v) => (step.action === "deposit" ? (v.delta ? v.delta.tokens.some((t) => lc(t) === recvErc) : lc(v.asset) === recvErc) : lc(v.address) === lc(receives))}
+          only={step.action === "withdraw" ? (v) => !v.delta : undefined}
+          hint={
+            data.vaults.find((v) => lc(v.address) === lc(step.vault))?.delta
+              ? "Delta adds your token and the other one to its Uniswap V3 range and stakes the shares for you, so the branch ends here. Withdraw and rewards are on Positions."
+              : step.action === "deposit"
+                ? `Vaults that take ${symbolOf(receives, data)} are listed first.`
+                : "Withdraw needs shares of the vault the step receives."
+          }
         />
       )}
 
@@ -377,11 +384,12 @@ export function Inspector({
   );
 }
 
-function VaultPicker({ value, onChange, data, fits, hint }: { value: string; onChange: (v: string) => void; data: ComposerData; fits: (v: ComposerData["vaults"][number]) => boolean; hint: string }) {
+function VaultPicker({ value, onChange, data, fits, hint, only }: { value: string; onChange: (v: string) => void; data: ComposerData; fits: (v: ComposerData["vaults"][number]) => boolean; hint: string; only?: (v: ComposerData["vaults"][number]) => boolean }) {
   // Trial-named and tiny vaults stay behind "Show all"; the chosen vault is always listed
   const [all, setAll] = useState(false);
-  const hidden = data.vaults.filter((v) => v.minor && lc(v.address) !== lc(value)).length;
-  const sorted = data.vaults.filter((v) => all || !v.minor || lc(v.address) === lc(value)).sort((a, b) => Number(fits(b)) - Number(fits(a)));
+  const pool = only ? data.vaults.filter(only) : data.vaults;
+  const hidden = pool.filter((v) => v.minor && lc(v.address) !== lc(value)).length;
+  const sorted = pool.filter((v) => all || !v.minor || lc(v.address) === lc(value)).sort((a, b) => Number(fits(b)) - Number(fits(a)));
   return (
     <div>
       <label className="block text-[12px] text-text-3">
@@ -390,12 +398,12 @@ function VaultPicker({ value, onChange, data, fits, hint }: { value: string; onC
           {sorted.map((v) => (
             <option key={v.address} value={v.address}>
               {fits(v) ? "" : "✕ "}
-              {v.label} · {compact(v.totalAssets, data.tokens.find((t) => lc(t.address) === lc(v.asset))?.decimals ?? 18)} {v.assetSymbol}
+              {v.delta ? `${v.label} · takes ${v.assetSymbol}, staked` : `${v.label} · ${compact(v.totalAssets, data.tokens.find((t) => lc(t.address) === lc(v.asset))?.decimals ?? 18)} ${v.assetSymbol}`}
             </option>
           ))}
         </select>
       </label>
-      <span className="mt-1 block text-[11.5px] text-text-3">{hint} Total assets as indexed; the review reads them live.</span>
+      <span className="mt-1 block text-[11.5px] text-text-3">{hint}{pool.find((v) => lc(v.address) === lc(value))?.delta ? "" : " Total assets as indexed; the review reads them live."}</span>
       {hidden > 0 && (
         <button type="button" onClick={() => setAll((x) => !x)} aria-pressed={all} className="mt-1 text-[11.5px] font-medium text-accent hover:text-accent-ink">
           {all ? "Hide trial and small vaults" : `Show all (${hidden} trial or small vaults hidden)`}

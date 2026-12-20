@@ -127,6 +127,9 @@ export async function bestSwapPath(
   return { ...ok[0]!, tried: paths.length };
 }
 
+/** A step's adapter is not allowlisted on the deployed router yet (waiting for the owner's Safe). */
+const NOT_ON_ROUTER = "An adapter in this plan is not deployed on the router.";
+
 function resolveStepEdge(reg: Registry, g: ProtocolGraph, s: ExecWorkflowStep, cur: Address): Edge {
   const curErc = isNative(cur) ? ADDR.WETH : cur;
   const find = (pred: (e: Edge) => boolean, msg: string) => {
@@ -135,7 +138,14 @@ function resolveStepEdge(reg: Registry, g: ProtocolGraph, s: ExecWorkflowStep, c
     return e;
   };
   if (s.action === "deposit")
-    return find((e) => e.action === "deposit" && e.tokenOut.toLowerCase() === s.vault.toLowerCase() && e.tokenIn.toLowerCase() === curErc.toLowerCase(), "Vault does not accept this token.");
+    return find(
+      (e) =>
+        e.action === "deposit" &&
+        // ERC-4626 deposits return shares; a Delta deposit ends staked (terminal edge on the vault's market)
+        (e.tokenOut.toLowerCase() === s.vault.toLowerCase() || (e.tokenOut === zeroAddress && e.marketId.toLowerCase() === s.vault.toLowerCase())) &&
+        e.tokenIn.toLowerCase() === curErc.toLowerCase(),
+      "Vault does not accept this token.",
+    );
   if (s.action === "withdraw")
     return find((e) => e.action === "withdraw" && e.tokenIn.toLowerCase() === s.vault.toLowerCase(), "Vault not found.");
   if (s.action === "supply")
@@ -168,9 +178,15 @@ export async function planWorkflow(
   } catch (e) {
     // A route that needs an adapter the router does not run yet (a new on-chain adapter waiting for the owner) still
     // works step by step, straight to the protocol. Only for "auto": a workflow that asked for atomic keeps the error.
-    if (!(e instanceof PlanError) || wf.settings.mode !== "auto" || !dep || !e.message.startsWith("No executable swap route")) throw e;
+    const noPool = e instanceof PlanError && e.message.startsWith("No executable swap route");
+    const noAdapter = e instanceof PlanError && e.message === NOT_ON_ROUTER;
+    if (wf.settings.mode !== "auto" || !dep || !(noPool || noAdapter)) throw e;
     const p = await stepwise();
-    p.warnings.unshift("A pool on this route is not run by the Netrona router yet, so this plan runs step by step from your wallet.");
+    p.warnings.unshift(
+      noPool
+        ? "A pool on this route is not run by the Netrona router yet, so this plan runs step by step from your wallet."
+        : "A protocol in this plan is not run by the Netrona router yet, so this plan runs step by step from your wallet.",
+    );
     return p;
   }
   // "auto" picked the router, which only sees adapters it runs. When a swap could also go through a protocol the
@@ -349,9 +365,9 @@ async function planOnce(
         tokenIn: l.edge.tokenIn,
         tokenOut: l.edge.tokenOut,
         minOut: l.minOut,
-        data: adapterById(l.edge.adapterId)!.encodeRouterData(l.edge, l.market),
+        data: adapterById(l.edge.adapterId)!.encodeRouterData(l.edge, l.market, { amountIn: l.amountIn, expectedOut: l.expectedOut, slippageBps: slip, extra: l.extra }),
       }));
-      if (steps.some((s) => !s.adapter)) throw new PlanError("An adapter in this plan is not deployed on the router.");
+      if (steps.some((s) => !s.adapter)) throw new PlanError(NOT_ON_ROUTER);
       const unwrap = br.unwrapEth;
       const data = encodeFunctionData({
         abi: netronaRouterAbi,
@@ -389,7 +405,7 @@ async function planOnce(
           if (current < tx.approval.amount) {
             br.txs.push({
               kind: "approval",
-              label: `Approve exactly ${fmt(reg, tx.approval.token, tx.approval.amount)} for ${tx.approval.spender.toLowerCase() === ADDR.PERMIT2.toLowerCase() ? "Permit2" : l.market.kind === "erc4626-vault" ? `the vault ${marketLabel(reg, l.market)}` : ad.name}`,
+              label: `Approve exactly ${fmt(reg, tx.approval.token, tx.approval.amount)} for ${tx.approval.spender.toLowerCase() === ADDR.PERMIT2.toLowerCase() ? "Permit2" : tx.approval.spender.toLowerCase() === ADDR.UNI_V3_SWAP_ROUTER02.toLowerCase() ? "the Uniswap V3 router" : l.market.kind === "erc4626-vault" ? `the vault ${marketLabel(reg, l.market)}` : ad.name}`,
               to: tx.approval.token,
               data: encodeFunctionData({ abi: erc20Abi, functionName: "approve", args: [tx.approval.spender, tx.approval.amount] }),
               value: 0n,
@@ -466,7 +482,15 @@ export function describePlan(reg: Registry, p: ExecutionPlan): string[] {
   p.branches.forEach((b, i) => {
     if (p.branches.length > 1) lines.push(`Branch ${i + 1} (${b.shareBps / 100}%): ${fmt(reg, p.inputToken, b.amountIn)}`);
     b.legs.forEach((l) => lines.push(`· ${l.description}: ${fmt(reg, l.edge.tokenIn, l.amountIn)} → ${l.edge.tokenOut === zeroAddress ? "position" : fmt(reg, l.edge.tokenOut, l.expectedOut)}`));
-    lines.push(b.terminal ? `· Ends as a lending position worth ${fmt(reg, b.legs.at(-1)!.edge.tokenIn, b.expectedFinal)}` : `· At least ${fmt(reg, b.finalToken, b.minFinal)}`);
+    const last = b.legs.at(-1)!;
+    const delta = b.terminal && last.market.kind === "delta-vault";
+    lines.push(
+      !b.terminal
+        ? `· At least ${fmt(reg, b.finalToken, b.minFinal)}`
+        : delta
+          ? `· Ends as about ${trim(formatUnits(b.expectedFinal, 18))} shares of ${marketLabel(reg, last.market)}, staked in its farm for you`
+          : `· Ends as a lending position worth ${fmt(reg, last.edge.tokenIn, b.expectedFinal)}`,
+    );
   });
   if (p.fees.netrona.amount > 0n) lines.push(`Netrona fee ${p.fees.netrona.bps / 100}%: ${fmt(reg, p.fees.netrona.token, p.fees.netrona.amount)}.`);
   else lines.push("No Netrona fee.");

@@ -39,6 +39,40 @@ export const uniV3PoolAbi = parseAbi([
   "function slot0() view returns (uint160 sqrtPriceX96, int24 tick, uint16, uint16, uint16, uint8, bool)",
 ]);
 
+/** Delta stake vaults (no verified source: functions read from bytecode selectors and checked by simulation, 2026-12-20). */
+export const deltaVaultAbi = parseAbi([
+  "event VaultCreated(address indexed pool, address indexed vault, address token0, address token1, uint24 fee)",
+  "function vaultOf(address pool) view returns (address)",
+  "function pool() view returns (address)",
+  "function poolFee() view returns (uint24)",
+  "function token0() view returns (address)",
+  "function token1() view returns (address)",
+  "function farm() view returns (address)",
+  "function feeBps() view returns (uint16)",
+  "function totalSupply() view returns (uint256)",
+  "function totalLiquidity() view returns (uint128)",
+  "function deposit(uint256 amount0Desired, uint256 amount1Desired, uint256 amount0Min, uint256 amount1Min, address to) returns (uint256 shares)",
+  "function withdraw(uint256 shares, uint256 amount0Min, uint256 amount1Min, address to) returns (uint256 amount0, uint256 amount1)",
+]);
+
+export const deltaFarmAbi = parseAbi([
+  "function stake(uint256 amount)",
+  "function stakeFor(address account, uint256 amount)",
+  "function unstake(uint256 amount)",
+  "function claim()",
+  "function exit()",
+  "function balances(address account) view returns (uint256)",
+  "function totalStaked() view returns (uint256)",
+  "function paused() view returns (bool)",
+  // reward still owed to an account: balances * currentAccRewardPerShare / 1e18 - rewardDebt + rewards, less claimFeeBps
+  // (read from bytecode; matches what claim() pays in a simulation, 2026-12-20)
+  "function rewards(address account) view returns (uint256)",
+  "function rewardDebt(address account) view returns (uint256)",
+  "function currentAccRewardPerShare() view returns (uint256)",
+  "function claimFeeBps() view returns (uint256)",
+  "function rewardToken() view returns (address)",
+]);
+
 export const quoterV2Abi = parseAbi([
   "struct QuoteExactInputSingleParams { address tokenIn; address tokenOut; uint256 amountIn; uint24 fee; uint160 sqrtPriceLimitX96; }",
   "function quoteExactInputSingle(QuoteExactInputSingleParams params) returns (uint256 amountOut, uint160 sqrtPriceX96After, uint32 initializedTicksCrossed, uint256 gasEstimate)",

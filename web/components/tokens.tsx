@@ -19,8 +19,13 @@ const LOGOS: Record<string, string> = {
   INTC: "/tokens/intc.svg",
   MSTR: "/tokens/mstr.svg",
   SPCX: "/tokens/spcx.svg",
-  ORBIO: "/tokens/orbio.png",
-  NTR: "/netrona-icon.svg", // Netrona's own token // orbio.so/icon.png, the issuer's own mark, 2026-12-20
+  ORBIO: "/tokens/orbio.png", // orbio.so/icon.png, the issuer's own mark, 2026-12-20
+  NTR: "/netrona-icon.svg", // Netrona's own token
+  // Orbio agent tokens: the image each launch shows on its Pons page (ponsfamily.com/launchpad/<address>), scaled to 128 px, 2026-12-20
+  KIVO: "/tokens/kivo.png",
+  ORBANCY: "/tokens/orbancy.png",
+  MVA: "/tokens/mva.png",
+  OCTIO: "/tokens/octio.png",
 };
 
 /** Logo file of a token, or undefined when it has none (callers then draw a lettered tile). */
@@ -41,15 +46,23 @@ export function TokenIcon({ symbol, address, size = 20 }: { symbol: string; addr
       </span>
     );
   }
+  const t = tileOf(address ?? s);
   return (
     <span
-      className="inline-grid shrink-0 place-items-center rounded-full border border-line-strong bg-card font-mono font-medium text-text-2"
-      style={{ width: size, height: size, fontSize: Math.max(8, size * 0.36) }}
+      className="inline-grid shrink-0 place-items-center rounded-full font-display font-semibold leading-none tracking-tight ring-1 ring-line"
+      style={{ width: size, height: size, fontSize: Math.max(8, size * 0.4), background: `var(--tile-${t}-bg)`, color: `var(--tile-${t}-fg)` }}
       aria-hidden
     >
       {s.replace(/^(TOKEN-|0x)/, "").slice(0, 2)}
     </span>
   );
+}
+
+/** One of eight tile colours (globals.css --tile-N-*), fixed per token so a token keeps its colour everywhere. */
+function tileOf(key: string): number {
+  let h = 0;
+  for (const c of key.toLowerCase()) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return (h % 8) + 1;
 }
 
 const PROTOCOL_LOGOS: Array<[RegExp, string]> = [

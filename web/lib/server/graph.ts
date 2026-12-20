@@ -1,4 +1,4 @@
-import { ADDR, coreToken, CORE_TOKENS, explorerAddress, priceFromSqrt, tokenLabel, type Market, type Registry } from "@netrona/sdk";
+import { ADDR, coreToken, CORE_TOKENS, deltaFullRangeAmounts, explorerAddress, priceFromSqrt, tokenLabel, type Market, type Registry } from "@netrona/sdk";
 import { zeroAddress } from "viem";
 import { protocolGraph } from "./data";
 
@@ -79,7 +79,7 @@ export function compactGraph(registry: Registry): Full {
     positions: [...positions].map((id) => {
       const pid = id.slice(4);
       const p = registry.protocols.find((x) => x.id === pid);
-      const label = pid === "morpho-blue" ? "Lending positions" : pid.startsWith("uniswap") ? "Liquidity positions" : "Vault shares";
+      const label = pid === "morpho-blue" ? "Lending positions" : pid.startsWith("uniswap") ? "Liquidity positions" : pid === "delta" ? "Staked vault shares" : "Vault shares";
       return { id, protocolId: pid, label, protocolName: p?.name ?? pid };
     }),
     protocols: registry.protocols.map((p) => ({ id: p.id, name: p.name, integration: p.integration })),
@@ -189,6 +189,20 @@ export function pairDetail(registry: Registry, a: string, b: string): PairMarket
       if (m.state.feeBps) facts.push({ label: "Exchange fee", value: `${Number(m.state.feeBps) / 100}% of the USDG put in` });
       facts.push({ label: "Direction", value: `Buys ${symOf(registry, credit)} only` });
       weight = Number(asked) / 10 ** decOf(usdg);
+    } else if (m.kind === "delta-vault") {
+      const [t0, t1] = m.tokens as [string, string];
+      const fee = Number(m.params.fee ?? 0);
+      const sp = BigInt(m.state.sqrtPriceX96 ?? "0");
+      const { amount0, amount1 } = deltaFullRangeAmounts(BigInt(m.state.totalLiquidity ?? "0"), sp);
+      facts.push({ label: "Position", value: `Full range in the ${symOf(registry, t0)} / ${symOf(registry, t1)} ${fee / 10_000}% Uniswap V3 pool` });
+      facts.push({ label: "In the vault", value: `${units(amount0, decOf(t0))} ${symOf(registry, t0)} + ${units(amount1, decOf(t1))} ${symOf(registry, t1)}` });
+      const supply = BigInt(m.state.totalSupply ?? "0");
+      if (supply > 0n && m.state.totalStaked) facts.push({ label: "Staked", value: `${Number((BigInt(m.state.totalStaked) * 1000n) / supply) / 10}% of shares` });
+      const cut = Number(m.params.feeBps ?? 0);
+      facts.push({ label: "Rewards", value: `Pool fees in WETH to staked shares${cut > 0 ? `, ${cut / 100}% to Delta` : ""}` });
+      const p = sp > 0n ? priceFromSqrt(sp, decOf(t0), decOf(t1)) : 0;
+      weight = Number(amount0) / 10 ** decOf(t0) + (p ? Number(amount1) / 10 ** decOf(t1) / p : 0);
+      if (m.address) link = explorerAddress(m.address);
     } else if (m.kind === "erc4626-vault") {
       const asset = m.tokens[0] ?? "";
       const assets = BigInt(m.state.totalAssets ?? "0");

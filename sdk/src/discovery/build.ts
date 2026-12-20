@@ -1,6 +1,7 @@
 import { decodeAbiParameters, getAddress, keccak256, toHex, type Address, type Hex, type PublicClient } from "viem";
 import { ADDR, CHAIN_ID, hasContract } from "../chain";
-import { erc20Abi, erc4626Abi, morphoAbi, orbioExchangeAbi, uniV3PoolAbi, v4StateViewAbi } from "../abis";
+import { deltaFarmAbi, deltaVaultAbi, erc20Abi, erc4626Abi, morphoAbi, orbioExchangeAbi, uniV3PoolAbi, v4StateViewAbi } from "../abis";
+import { deltaVaultName } from "../adapters/delta";
 import { CORE_TOKENS, coreToken, safeName, safeSymbol } from "../tokens";
 import type { DiscoveredContract, Market, Protocol, Registry } from "../types";
 import { scanLogs } from "./logs";
@@ -11,6 +12,7 @@ const TOPIC = {
   v4Initialize: keccak256(toHex("Initialize(bytes32,address,address,uint24,int24,address,uint160,int24)")),
   morphoCreateMarket: keccak256(toHex("CreateMarket(bytes32,(address,address,address,address,uint256))")),
   vaultV2Created: keccak256(toHex("CreateVaultV2(address,address,bytes32,address)")),
+  deltaVaultCreated: keccak256(toHex("VaultCreated(address,address,address,address,uint24)")),
 } as const;
 
 const core = new Set(CORE_TOKENS.filter((t) => t.kind !== "native").map((t) => t.address.toLowerCase()));
@@ -289,6 +291,55 @@ export async function scanMarkets(
   stats.morphoListedVaults = markets.filter((m) => m.kind === "erc4626-vault").length;
   log(`morpho vaults: ${vLogs.length} vaults, ${stats.morphoListedVaults} holding a listed token`);
 
+  // ---------------------------------------------------------------- Delta stake vaults
+  if (hasContract(ADDR.DELTA_VAULT_FACTORY)) {
+    log("scanning Delta VaultFactory");
+    const dLogs = await scanLogs(client, { address: ADDR.DELTA_VAULT_FACTORY, topic0: TOPIC.deltaVaultCreated, fromBlock, toBlock: latest });
+    stats.deltaVaults = dLogs.length;
+    const dv = dLogs
+      .map((l) => {
+        const [token0, token1, fee] = decodeAbiParameters([{ type: "address" }, { type: "address" }, { type: "uint24" }], l.data);
+        return { pool: topicAddr(l.topics[1]), vault: topicAddr(l.topics[2]), token0: getAddress(token0), token1: getAddress(token1), fee: Number(fee), block: Number(l.blockNumber) };
+      })
+      // both tokens listed and a pool fee Netrona routes (1% or less)
+      .filter((v) => isCore(v.token0) && isCore(v.token1) && v.fee <= 10_000);
+    const dr = await multi<any>(
+      client,
+      dv.flatMap((v) => [
+        { address: v.vault, abi: deltaVaultAbi, functionName: "pool" },
+        { address: v.vault, abi: deltaVaultAbi, functionName: "token0" },
+        { address: v.vault, abi: deltaVaultAbi, functionName: "token1" },
+        { address: v.vault, abi: deltaVaultAbi, functionName: "farm" },
+        { address: v.vault, abi: deltaVaultAbi, functionName: "feeBps" },
+        { address: ADDR.DELTA_VAULT_FACTORY, abi: deltaVaultAbi, functionName: "vaultOf", args: [v.pool] },
+      ]),
+    );
+    const found: Market[] = [];
+    dv.forEach((v, i) => {
+      const g = (k: number) => (dr[i * 6 + k]?.status === "success" ? (dr[i * 6 + k]!.result as any) : undefined);
+      const same = (a: unknown, b: string) => typeof a === "string" && a.toLowerCase() === b.toLowerCase();
+      // the vault answers for the pool and tokens of its creation event, and the factory still names it for that pool
+      if (!same(g(0), v.pool) || !same(g(1), v.token0) || !same(g(2), v.token1) || !same(g(5), v.vault) || !g(3) || BigInt(g(3)) === 0n) return;
+      const base = { tokens: [v.token0, v.token1] as Address[], params: { pool: v.pool, fee: v.fee, farm: getAddress(g(3) as string), feeBps: Number(g(4) ?? 0) } };
+      found.push({
+        id: v.vault,
+        protocolId: "delta",
+        kind: "delta-vault",
+        address: v.vault,
+        shareToken: v.vault,
+        name: deltaVaultName(base),
+        symbol: "DELTA-LP",
+        decimals: 18,
+        ...base,
+        state: {},
+        createdBlock: v.block,
+      });
+    });
+    // read at the head, like the pools above: the scan takes minutes and the RPC may no longer hold state at `latest`
+    markets.push(...(found.length ? await readMarketState(client, found, await client.getBlockNumber()) : []));
+    stats.deltaListedVaults = found.length;
+    log(`delta: ${dLogs.length} vaults, ${found.length} pairing two listed tokens`);
+  }
   return { markets, stats };
 }
 
@@ -316,6 +367,14 @@ export async function readMarketState(client: PublicClient, markets: Market[], b
         { address: m.address, abi: orbioExchangeAbi, functionName: "feeBps" },
         { address: m.address, abi: orbioExchangeAbi, functionName: "bestPrice" },
       );
+    } else if (m.kind === "delta-vault" && m.address) {
+      calls.push(
+        { address: m.address, abi: deltaVaultAbi, functionName: "totalSupply" },
+        { address: m.address, abi: deltaVaultAbi, functionName: "totalLiquidity" },
+        { address: m.params.pool as Address, abi: uniV3PoolAbi, functionName: "slot0" },
+        { address: m.params.farm as Address, abi: deltaFarmAbi, functionName: "totalStaked" },
+        { address: m.params.farm as Address, abi: deltaFarmAbi, functionName: "paused" },
+      );
     }
     slots.push({ i: start, n: calls.length - start });
   });
@@ -332,6 +391,25 @@ export async function readMarketState(client: PublicClient, markets: Market[], b
       const s0 = g(1) as readonly [bigint, number] | undefined;
       if (liq === undefined || !s0) return { ...m, state: {} };
       return { ...m, state: { liquidity: String(liq), sqrtPriceX96: String(s0[0]), tick: String(s0[1]) } };
+    }
+    if (m.kind === "delta-vault") {
+      const supply = g(0) as bigint | undefined;
+      const liq = g(1) as bigint | undefined;
+      const s0 = g(2) as readonly [bigint, number] | undefined;
+      if (supply === undefined || liq === undefined || !s0) return { ...m, state: {} };
+      const staked = g(3) as bigint | undefined;
+      const paused = g(4) as boolean | undefined;
+      return {
+        ...m,
+        state: {
+          totalSupply: String(supply),
+          totalLiquidity: String(liq),
+          sqrtPriceX96: String(s0[0]),
+          tick: String(s0[1]),
+          ...(staked !== undefined ? { totalStaked: String(staked) } : {}),
+          ...(paused !== undefined ? { farmPaused: String(paused) } : {}),
+        },
+      };
     }
     if (m.kind === "morpho-market") {
       const s = g(0) as readonly bigint[] | undefined;
@@ -452,6 +530,22 @@ export function protocols(markets: Market[], stats: Record<string, number>): Pro
           },
         ]
       : []),
+    {
+      id: "delta",
+      name: "Delta",
+      category: "vault",
+      integration: "supported",
+      adapterIds: ["delta"],
+      actions: ["deposit", "withdraw"],
+      contracts: [{ address: ADDR.DELTA_VAULT_FACTORY, role: "VaultFactory" }],
+      indexed: { markets: n("delta"), notes: [`${stats.deltaVaults ?? 0} stake vaults come from the factory; tracked ones pair two listed tokens in a pool with a fee of 1% or less.`] },
+      metadata: {
+        description: "Stake vaults that each hold one full-range Uniswap V3 position. Netrona deposits one token (swapping part of it into the other through the same pool) and stakes the shares in the vault's farm, which pays the pool fees as WETH rewards.",
+        website: "https://deltaliquidity.app",
+        docs: "https://deltaliquidity.app/docs",
+        source: "netrona-curated",
+      },
+    },
     {
       id: "weth",
       name: "Wrapped Ether",

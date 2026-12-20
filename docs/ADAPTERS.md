@@ -40,6 +40,7 @@ Before writing an adapter, check Explorer "Detected designs" (`/api/v1/families`
 | `orbio-exchange` (`orbio`) | Orbio CREDIT exchange (OrbioExchange ask book, CREDIT token; on chain `OrbioExchangeAdapter`) | swap, USDG to CREDIT only (selling CREDIT is a resting order on Orbio) | maintained |
 | `erc4626` (`morpho-vaults`) | Morpho Vault V2 and any ERC-4626 vault | deposit, withdraw | maintained |
 | `morpho-blue` | Morpho Blue markets | supply; borrow, repay (step by step only, `stepwiseOnly`) | maintained |
+| `delta` | Delta stake vaults (deltaliquidity.app VaultFactory, one full-range Uniswap V3 position per vault, WETH farm per vault; on chain `DeltaVaultAdapter`) | deposit with either token of the pair (part swapped in the vault's own pool, shares staked for the user with `stakeFor`), withdraw to either token; only vaults the factory names whose two tokens Netrona lists. No verified source: the interface is read from bytecode, logs and simulation (DECISIONS, Made) | tested |
 
 Read only (indexed, no execution yet): Uniswap V4 pools with other hooks or fees above 1%, tokenized stock registry.
 

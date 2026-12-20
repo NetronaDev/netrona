@@ -6,7 +6,7 @@ import { PortfolioView } from "@/components/portfolio-view";
 
 export const metadata: Metadata = {
   title: "Portfolio",
-  description: "Positions of any Robinhood Chain address: ERC-20 balances, ERC-4626 vault shares, Morpho Blue loans and collateral, and Uniswap liquidity, read at the newest block.",
+  description: "Positions of any Robinhood Chain address: ERC-20 balances, ERC-4626 vault shares, Delta stakes, Morpho Blue loans and collateral, and Uniswap liquidity, read at the newest block.",
 };
 
 export default function Portfolio() {
@@ -16,7 +16,7 @@ export default function Portfolio() {
       <PageHeader
         eyebrow="Positions · live from chain"
         title="Everything one address holds"
-        lede={`ERC-20 balances${IS_TESTNET ? " and ERC-4626 vault shares" : ", ERC-4626 vault shares, Morpho Blue loans and deposits, and Uniswap liquidity"}, grouped by the protocol that holds them. Read from chain at the newest block on every load; nothing is stored.`}
+        lede={`ERC-20 balances${IS_TESTNET ? " and ERC-4626 vault shares" : ", ERC-4626 vault shares, Delta stakes, Morpho Blue loans and deposits, and Uniswap liquidity"}, grouped by the protocol that holds them. Read from chain at the newest block on every load; nothing is stored.`}
       />
       <Suspense fallback={<div className="skeleton h-64" />}>
         <PortfolioView tokens={tokens} />

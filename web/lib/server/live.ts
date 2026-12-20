@@ -1,5 +1,5 @@
 import "server-only";
-import { ADDR, erc20Abi, erc4626Abi, morphoAbi, orbioExchangeAbi, uniV3PoolAbi, type Market } from "@netrona/sdk";
+import { ADDR, deltaFullRangeAmounts, deltaVaultAbi, erc20Abi, erc4626Abi, morphoAbi, orbioExchangeAbi, uniV3PoolAbi, type Market } from "@netrona/sdk";
 import { rpc } from "./rpc";
 import { getRegistry, shared } from "./data";
 
@@ -32,6 +32,12 @@ export async function liveState(markets: Market[]): Promise<LiveState> {
       } else if (m.kind === "orbio-exchange") {
         calls.push({ address: m.address, abi: orbioExchangeAbi, functionName: "depth" });
         map.push({ id: m.id, field: "depth" });
+      } else if (m.kind === "delta-vault" && typeof m.params.pool === "string") {
+        // a full-range position: what the vault holds follows from its liquidity and the pool price
+        calls.push({ address: m.address, abi: deltaVaultAbi, functionName: "totalLiquidity" });
+        map.push({ id: m.id, field: "deltaLiquidity" });
+        calls.push({ address: m.params.pool, abi: uniV3PoolAbi, functionName: "slot0" });
+        map.push({ id: m.id, field: "deltaSlot0" });
       }
     }
     const block = await client.getBlockNumber();
@@ -50,8 +56,17 @@ export async function liveState(markets: Market[]): Promise<LiveState> {
           const d = x.result as readonly bigint[];
           states[id]!.creditAtoms = String(d[0]);
           states[id]!.usdgAtoms = String(d[1]);
+        } else if (field === "deltaSlot0") {
+          states[id]!.sqrtPriceX96 = String((x.result as readonly bigint[])[0]);
         } else states[id]![field] = String(x.result);
       });
+    }
+    for (const m of markets) {
+      const s = states[m.id];
+      if (m.kind !== "delta-vault" || !s?.deltaLiquidity || !s.sqrtPriceX96) continue;
+      const { amount0, amount1 } = deltaFullRangeAmounts(BigInt(s.deltaLiquidity), BigInt(s.sqrtPriceX96));
+      s.reserve0 = String(amount0);
+      s.reserve1 = String(amount1);
     }
     return { block: String(block), states };
   });

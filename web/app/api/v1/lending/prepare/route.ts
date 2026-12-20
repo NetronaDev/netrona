@@ -1,7 +1,8 @@
 import { getAddress, isAddress, type Hex } from "viem";
-import { ADDR, explainRevert, marketParamsOf, morphoAbi, morphoClosePositionTxs, morphoWithdrawSupplyTxs } from "@netrona/sdk";
+import { ADDR, marketParamsOf, morphoAbi, morphoClosePositionTxs, morphoWithdrawSupplyTxs } from "@netrona/sdk";
 import { apiError, json, getRegistry } from "@/lib/server/data";
 import { rpc } from "@/lib/server/rpc";
+import { simulateTxs } from "@/lib/server/simulate-txs";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
@@ -49,23 +50,7 @@ export async function POST(req: Request) {
     }
 
     // In order, each call sees the ones before it (the repay needs its approval).
-    let simulation: Array<{ ok: boolean; error?: string }>;
-    try {
-      const res = (await client.request({
-        method: "eth_simulateV1" as never,
-        params: [{ blockStateCalls: [{ calls: txs.map((t) => ({ from: user, to: t.to, data: t.data, value: "0x0" })) }], validation: false }, `0x${block.toString(16)}`] as never,
-      })) as unknown as Array<{ calls: Array<{ status: Hex; returnData: Hex; error?: { message: string; data?: Hex } }> }>;
-      simulation = res[0]!.calls.map((c) => (c.status === "0x1" ? { ok: true } : { ok: false, error: explainRevert(c.error?.data ?? c.returnData, c.error?.message) }));
-    } catch {
-      // No multi-call simulation on this RPC: the first call is checked alone, the wallet checks the rest.
-      try {
-        await client.estimateGas({ account: user, to: txs[0]!.to, data: txs[0]!.data });
-        simulation = txs.map(() => ({ ok: true }));
-      } catch (e) {
-        const err = e as { data?: Hex; shortMessage?: string; message?: string };
-        simulation = [{ ok: false, error: explainRevert(err.data, err.shortMessage ?? err.message) }];
-      }
-    }
+    const simulation = await simulateTxs(client, user, txs, block);
     return json({ ok: simulation.every((s) => s.ok), txs, simulation, quotedAtBlock: block });
   } catch (e) {
     console.error("[lending/prepare]", (e as Error).message);

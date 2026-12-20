@@ -28,6 +28,8 @@ const KIND: Record<string, string> = {
   "uniswap-v4-pool": "Pool",
   "erc4626-vault": "Vault",
   "morpho-market": "Market",
+  "orbio-exchange": "Order book",
+  "delta-vault": "Vault",
 };
 
 /** Market list with state read live from chain. On a failed read it says so and retries; it never shows old numbers as current. */
@@ -281,6 +283,7 @@ function headerFor(kind: string) {
   if (kind === "morpho-market") return "Lent / borrowed";
   if (kind === "uniswap-v4-pool") return "Indexed";
   if (kind === "orbio-exchange") return "For sale";
+  if (kind === "delta-vault") return "In the vault";
   return "Reserves";
 }
 

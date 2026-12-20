@@ -54,6 +54,7 @@ const PROTOCOL_COLOR: Record<string, string> = {
   "morpho-blue": "var(--graph-blue)",
   weth: "var(--graph-weth)",
   orbio: "var(--graph-orbio)",
+  delta: "var(--graph-delta)",
 };
 const colorOf = (pid: string) => PROTOCOL_COLOR[pid] ?? "var(--graph-other)";
 
@@ -277,6 +278,20 @@ function layout(data: GraphData, view: View) {
 
 const pairKey = (a: string, b: string) => [a, b].sort().join("|");
 const isPos = (id: string) => id.startsWith("pos:");
+
+/** One entry per protocol, action and status for a token pair: both directions of the same markets read as one link, and a link that runs one way says which. */
+function linkGroups(es: GraphData["edges"], focus: string) {
+  const m = new Map<string, { key: string; protocolId: string; action: string; executable: boolean; markets: number; out: boolean; in: boolean }>();
+  for (const e of es) {
+    const key = `${e.protocolId}|${e.action}|${e.executable}`;
+    const g = m.get(key) ?? { key, protocolId: e.protocolId, action: e.action, executable: e.executable, markets: 0, out: false, in: false };
+    g.markets = Math.max(g.markets, e.markets);
+    if (e.from === focus) g.out = true;
+    else g.in = true;
+    m.set(key, g);
+  }
+  return [...m.values()].map((g) => ({ ...g, oneWay: g.out && g.in ? null : g.out ? ("out" as const) : ("in" as const) }));
+}
 const VALID_AMOUNT = /^\d*\.?\d+$/;
 
 export function GraphView({ data }: { data: GraphData }) {
@@ -682,7 +697,7 @@ export function GraphView({ data }: { data: GraphData }) {
               </button>
             ))}
           </div>
-          <div role="group" aria-label="Protocols" className="scroll-x pointer-events-auto -mx-3 flex min-w-0 gap-1.5 overflow-x-auto px-3 text-[12px] sm:mx-0 sm:px-0">
+          <div role="group" aria-label="Protocols" className="scroll-x pointer-events-auto -mx-3 flex min-w-0 gap-1.5 overflow-x-auto px-3 text-[12px] sm:mx-0 sm:flex-wrap sm:justify-end sm:overflow-visible sm:px-0">
             {listed.map((p) => {
               const off = hidden.has(p.id);
               return (
@@ -959,7 +974,7 @@ export function GraphView({ data }: { data: GraphData }) {
                       <p className="flex items-center justify-between gap-2 font-medium">
                         <span className="flex items-center gap-2">
                           {ot && <TokenIcon symbol={ot.label} address={ot.address} size={18} />}
-                          {label(other)}
+                          {isPos(other) ? `${data.positions.find((p) => p.id === other)?.protocolName ?? ""} ${label(other).toLowerCase()}`.trim() : label(other)}
                         </span>
                         <button
                           onClick={() => {
@@ -973,12 +988,13 @@ export function GraphView({ data }: { data: GraphData }) {
                         </button>
                       </p>
                       <p className="mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 pl-[26px] text-[12px] text-text-3">
-                        {es.map((e) => (
-                          <Link key={e.id} href={`/explorer/${e.protocolId}`} className="inline-flex items-center gap-1.5 hover:text-text">
-                            <span className="h-1.5 w-1.5 rounded-full" style={{ background: colorOf(e.protocolId) }} />
-                            {name(e.protocolId)} · {e.action}
-                            {e.markets > 1 && ` · ${e.markets} markets`}
-                            {!e.executable && " · read only"}
+                        {linkGroups(es, focus).map((g) => (
+                          <Link key={g.key} href={`/explorer/${g.protocolId}`} className="inline-flex items-center gap-1.5 hover:text-text">
+                            <span className="h-1.5 w-1.5 rounded-full" style={{ background: colorOf(g.protocolId) }} />
+                            {name(g.protocolId)} · {g.action}
+                            {g.markets > 1 && ` · ${g.markets} markets`}
+                            {g.oneWay && !isPos(other) && ` · ${g.oneWay === "out" ? `${label(focus)} to ${label(other)}` : `${label(other)} to ${label(focus)}`} only`}
+                            {!g.executable && " · read only"}
                           </Link>
                         ))}
                       </p>

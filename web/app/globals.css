@@ -33,6 +33,24 @@
   --graph-blue: #60a5fa;
   --graph-weth: #a78bfa;
   --graph-orbio: #22d3ee;
+  --graph-delta: #facc15;
+  /* Lettered token tiles (tokens without a mark): one pair per tile, picked from the token address */
+  --tile-1-bg: #ffe4d6;
+  --tile-1-fg: #9a3412;
+  --tile-2-bg: #dbeafe;
+  --tile-2-fg: #1e40af;
+  --tile-3-bg: #ccfbf1;
+  --tile-3-fg: #115e59;
+  --tile-4-bg: #ede9fe;
+  --tile-4-fg: #5b21b6;
+  --tile-5-bg: #fce7f3;
+  --tile-5-fg: #9d174d;
+  --tile-6-bg: #fef3c7;
+  --tile-6-fg: #92400e;
+  --tile-7-bg: #e0f2fe;
+  --tile-7-fg: #075985;
+  --tile-8-bg: #e2e8f0;
+  --tile-8-fg: #334155;
   --graph-other: #8b93a7;
   --graph-glow: #ff6b2c2e;
   --graph-glow-strong: #ff6b2c80;

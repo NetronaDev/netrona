@@ -75,7 +75,7 @@ export function ruleStepsFromPlan(plan: ExecutionPlan, dep: Deployment): RouterS
   return plan.branches[0]!.legs.map((l) => {
     const adapter = dep.adapters[l.edge.adapterId];
     if (!adapter) throw new Error(`Adapter ${l.edge.adapterId} is not deployed on this network.`);
-    return { adapter, tokenIn: l.edge.tokenIn, tokenOut: l.edge.tokenOut, minOut: 0n, data: adapterById(l.edge.adapterId)!.encodeRouterData(l.edge, l.market) };
+    return { adapter, tokenIn: l.edge.tokenIn, tokenOut: l.edge.tokenOut, minOut: 0n, data: adapterById(l.edge.adapterId)!.encodeRouterData(l.edge, l.market, { amountIn: l.amountIn, expectedOut: 0n, slippageBps: 0, extra: l.extra }) };
   });
 }
 

@@ -29,6 +29,10 @@ async function composerData(): Promise<ComposerData> {
     // only vaults on Netrona's curated list can be used in a workflow; the rest stay on Explorer as "discovered"
     .filter((m) => m.kind === "erc4626-vault" && !noLiquidity(m) && isCuratedVault(m.address))
     .sort((a, b) => Number(!!minorVault(a, registry.block)) - Number(!!minorVault(b, registry.block)) || (big(b.state.totalAssets) > big(a.state.totalAssets) ? 1 : -1));
+  // Delta stake vaults with liquidity: a deposit takes either token and ends staked for the user
+  const deltaVaults = registry.markets
+    .filter((m) => m.kind === "delta-vault" && !noLiquidity(m) && m.address)
+    .sort((a, b) => (big(b.state.totalLiquidity) > big(a.state.totalLiquidity) ? 1 : -1));
   const lending = registry.markets
     .filter((m) => m.kind === "morpho-market" && !noLiquidity(m))
     .sort((a, b) => (big(b.state.totalSupplyAssets) > big(a.state.totalSupplyAssets) ? 1 : -1));
@@ -44,7 +48,20 @@ async function composerData(): Promise<ComposerData> {
     canAutomate: flags.automation && !!deployment()?.automation,
     shortShare: shareStoreEnabled(),
     tokens: CORE_TOKENS.map((t) => ({ address: t.address, symbol: t.symbol, decimals: t.decimals, kind: t.kind })),
-    vaults: vaults.map((m) => ({ address: m.address!, label: marketLabel(registry, m), asset: m.tokens[0]!, assetSymbol: tokenLabel(registry, m.tokens[0]!), totalAssets: m.state.totalAssets ?? "0", decimals: m.decimals ?? 18, minor: !!minorVault(m, registry.block) })),
+    vaults: [
+      ...vaults.map((m) => ({ address: m.address!, label: marketLabel(registry, m), asset: m.tokens[0]!, assetSymbol: tokenLabel(registry, m.tokens[0]!), totalAssets: m.state.totalAssets ?? "0", decimals: m.decimals ?? 18, minor: !!minorVault(m, registry.block) })),
+      ...deltaVaults.map((m) => ({
+        address: m.address!,
+        label: m.name ?? marketLabel(registry, m),
+        asset: m.tokens[0]!,
+        assetSymbol: m.tokens.map((t) => tokenLabel(registry, t)).join(" or "),
+        totalAssets: "0",
+        decimals: m.decimals ?? 18,
+        // under 0.001 in Uniswap liquidity units (about the geometric mean of what the vault holds): nearly empty
+        minor: big(m.state.totalLiquidity) < 10n ** 15n,
+        delta: { tokens: [m.tokens[0]!, m.tokens[1]!] as [string, string] },
+      })),
+    ],
     lending: lending.map((m) => ({
       id: m.id,
       label: marketLabel(registry, m),
@@ -64,7 +81,7 @@ async function composerData(): Promise<ComposerData> {
       tokens: [m.tokens[0]!, m.tokens[1]!] as [string, string],
       fee: Number(m.params.fee),
     })),
-    markets: [...vaults, ...lending, ...pools].map(slim),
+    markets: [...vaults, ...deltaVaults, ...lending, ...pools].map(slim),
   };
 }
 

@@ -106,6 +106,8 @@ export function noLiquidity(m: Market): string | null {
     case "orbio-exchange":
       if (m.state.paused === "true") return "Orbio has paused the exchange";
       return big(m.state.creditAtoms) > 0n ? null : "No CREDIT for sale at the indexed block";
+    case "delta-vault":
+      return big(m.state.totalLiquidity) > 0n ? null : "Vault holds no liquidity at the indexed block";
     default:
       return null;
   }
