@@ -1,5 +1,5 @@
 import "server-only";
-import { ADDR, erc20Abi, erc4626Abi, morphoAbi, uniV3PoolAbi, type Market } from "@netrona/sdk";
+import { ADDR, erc20Abi, erc4626Abi, morphoAbi, orbioExchangeAbi, uniV3PoolAbi, type Market } from "@netrona/sdk";
 import { rpc } from "./rpc";
 import { getRegistry, shared } from "./data";
 
@@ -29,6 +29,9 @@ export async function liveState(markets: Market[]): Promise<LiveState> {
       } else if (m.kind === "morpho-market") {
         calls.push({ address: ADDR.MORPHO_BLUE, abi: morphoAbi, functionName: "market", args: [m.id] });
         map.push({ id: m.id, field: "market" });
+      } else if (m.kind === "orbio-exchange") {
+        calls.push({ address: m.address, abi: orbioExchangeAbi, functionName: "depth" });
+        map.push({ id: m.id, field: "depth" });
       }
     }
     const block = await client.getBlockNumber();
@@ -43,6 +46,10 @@ export async function liveState(markets: Market[]): Promise<LiveState> {
           const s = x.result as readonly bigint[];
           states[id]!.totalSupplyAssets = String(s[0]);
           states[id]!.totalBorrowAssets = String(s[2]);
+        } else if (field === "depth") {
+          const d = x.result as readonly bigint[];
+          states[id]!.creditAtoms = String(d[0]);
+          states[id]!.usdgAtoms = String(d[1]);
         } else states[id]![field] = String(x.result);
       });
     }

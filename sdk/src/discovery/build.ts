@@ -1,6 +1,6 @@
 import { decodeAbiParameters, getAddress, keccak256, toHex, type Address, type Hex, type PublicClient } from "viem";
-import { ADDR, CHAIN_ID } from "../chain";
-import { erc20Abi, erc4626Abi, morphoAbi, uniV3PoolAbi, v4StateViewAbi } from "../abis";
+import { ADDR, CHAIN_ID, hasContract } from "../chain";
+import { erc20Abi, erc4626Abi, morphoAbi, orbioExchangeAbi, uniV3PoolAbi, v4StateViewAbi } from "../abis";
 import { CORE_TOKENS, coreToken, safeName, safeSymbol } from "../tokens";
 import type { DiscoveredContract, Market, Protocol, Registry } from "../types";
 import { scanLogs } from "./logs";
@@ -18,6 +18,8 @@ const isCore = (a: string) => core.has(a.toLowerCase());
 const asTopic = (a: string) => `0x${a.slice(2).toLowerCase().padStart(64, "0")}` as Hex;
 /** Hub tokens: every listed pool pairs one of these (the RPC allows one value per topic position over wide ranges). */
 const HUBS = [ADDR.USDG, ADDR.WETH].map(asTopic);
+/** ORBIO is also a hub in Uniswap V4: Orbio's agent tokens trade against it (on Pons hooks). */
+const V4_EXTRA_HUBS = CORE_TOKENS.filter((t) => t.symbol === "ORBIO" && t.source === "listed").map((t) => asTopic(t.address));
 
 async function scanByHubs(client: PublicClient, address: Address, topic0: Hex, positions: number[], latest: bigint, extra: Hex[] = [], fromBlock = 0n) {
   const seen = new Set<string>();
@@ -127,6 +129,30 @@ export async function scanMarkets(
   const markets: Market[] = [];
   const stats: Record<string, number> = {};
 
+  // ---------------------------------------------------------------- Orbio CREDIT exchange (one known contract)
+  // A fixed address, not a factory: it joins on the full pass and live updates keep it from the snapshot.
+  // Read first, while `latest` is still a recent block the RPC keeps state for.
+  if (fromBlock === 0n && hasContract(ADDR.ORBIO_EXCHANGE)) {
+    const [orbio] = await readMarketState(
+      client,
+      [
+        {
+          id: ADDR.ORBIO_EXCHANGE,
+          protocolId: "orbio",
+          kind: "orbio-exchange",
+          address: ADDR.ORBIO_EXCHANGE,
+          tokens: [ADDR.USDG, ADDR.ORBIO_CREDIT],
+          name: "Orbio CREDIT exchange",
+          params: { maxFills: 64 },
+          state: {},
+        },
+      ],
+      latest,
+    );
+    markets.push(orbio!);
+    log(`orbio: CREDIT exchange, ${Number(orbio!.state.creditAtoms ?? 0) / 1e6} CREDIT for sale`);
+  }
+
   // ---------------------------------------------------------------- Uniswap V3
   log("scanning Uniswap V3 PoolCreated");
   const v3Logs = await scanByHubs(client, ADDR.UNI_V3_FACTORY, TOPIC.v3PoolCreated, [1, 2], latest, [], fromBlock);
@@ -156,7 +182,7 @@ export async function scanMarkets(
 
   // ---------------------------------------------------------------- Uniswap V4
   log("scanning Uniswap V4 Initialize");
-  const v4Logs = await scanByHubs(client, ADDR.UNI_V4_POOL_MANAGER, TOPIC.v4Initialize, [2, 3], latest, [`0x${"0".repeat(64)}` as Hex], fromBlock);
+  const v4Logs = await scanByHubs(client, ADDR.UNI_V4_POOL_MANAGER, TOPIC.v4Initialize, [2, 3], latest, [`0x${"0".repeat(64)}` as Hex, ...V4_EXTRA_HUBS], fromBlock);
   stats.uniswapV4ListedCandidates = v4Logs.length;
   const v4 = v4Logs.filter((l) => {
     const c0 = topicAddr(l.topics[2]);
@@ -262,6 +288,7 @@ export async function scanMarkets(
   });
   stats.morphoListedVaults = markets.filter((m) => m.kind === "erc4626-vault").length;
   log(`morpho vaults: ${vLogs.length} vaults, ${stats.morphoListedVaults} holding a listed token`);
+
   return { markets, stats };
 }
 
@@ -282,6 +309,13 @@ export async function readMarketState(client: PublicClient, markets: Market[], b
       calls.push({ address: ADDR.MORPHO_BLUE, abi: morphoAbi, functionName: "market", args: [m.id] });
     } else if (m.kind === "erc4626-vault" && m.address) {
       calls.push({ address: m.address, abi: erc4626Abi, functionName: "totalAssets" });
+    } else if (m.kind === "orbio-exchange" && m.address) {
+      calls.push(
+        { address: m.address, abi: orbioExchangeAbi, functionName: "depth" },
+        { address: m.address, abi: orbioExchangeAbi, functionName: "paused" },
+        { address: m.address, abi: orbioExchangeAbi, functionName: "feeBps" },
+        { address: m.address, abi: orbioExchangeAbi, functionName: "bestPrice" },
+      );
     }
     slots.push({ i: start, n: calls.length - start });
   });
@@ -302,6 +336,13 @@ export async function readMarketState(client: PublicClient, markets: Market[], b
     if (m.kind === "morpho-market") {
       const s = g(0) as readonly bigint[] | undefined;
       return { ...m, state: s ? { totalSupplyAssets: String(s[0]), totalBorrowAssets: String(s[2]) } : {} };
+    }
+    if (m.kind === "orbio-exchange") {
+      const dp = g(0) as readonly [bigint, bigint, bigint] | undefined;
+      const paused = g(1) as boolean | undefined;
+      if (!dp || paused === undefined) return { ...m, state: {} };
+      // bestPrice: USDG per CREDIT scaled by 10,000
+      return { ...m, state: { creditAtoms: String(dp[0]), usdgAtoms: String(dp[1]), levels: String(dp[2]), paused: String(paused), feeBps: String(g(2) ?? ""), bestPrice: String(g(3) ?? "") } };
     }
     const ta = g(0) as bigint | undefined;
     return { ...m, state: ta === undefined ? {} : { totalAssets: String(ta) } };
@@ -348,7 +389,7 @@ export function protocols(markets: Market[], stats: Record<string, number>): Pro
         { address: ADDR.UNI_V3_QUOTER_V2, role: "QuoterV2" },
         { address: ADDR.UNI_V3_POSITION_MANAGER, role: "NonfungiblePositionManager" },
       ],
-      indexed: { markets: n("uniswap-v3"), notes: ["Tracked pools join two listed tokens (ETH, USDG or a stock token). Pools outside that set are left out."] },
+      indexed: { markets: n("uniswap-v3"), notes: ["Tracked pools join two listed tokens (ETH, USDG, a stock token or a token Netrona lists after checking its contract). Pools outside that set are left out."] },
       metadata: { description: "Concentrated-liquidity AMM. Netrona prices trades with the official quoter, trades through the official router, and handles positions (open, collect, close) through the official position manager.", website: "https://app.uniswap.org", docs: "https://developers.uniswap.org", source: "netrona-curated" },
     },
     {
@@ -390,9 +431,27 @@ export function protocols(markets: Market[], stats: Record<string, number>): Pro
         { address: ADDR.UNI_UNIVERSAL_ROUTER, role: "UniversalRouter" },
         { address: ADDR.UNI_V4_POSITION_MANAGER, role: "PositionManager" },
       ],
-      indexed: { markets: n("uniswap-v4"), notes: [`${stats.uniswapV4ListedPools} pools between listed tokens, ${stats.uniswapV4LiquidPools ?? 0} with liquidity. Plans use only pools without hooks and with an LP fee of 1% or less.`] },
+      indexed: { markets: n("uniswap-v4"), notes: [`${stats.uniswapV4ListedPools} pools between listed tokens, ${stats.uniswapV4LiquidPools ?? 0} with liquidity. Plans use pools without hooks and with an LP fee of 1% or less, and pools on the two Pons hooks Netrona checked (NTR and Orbio agent tokens).`] },
       metadata: { description: "Singleton AMM with hooks. In pools without hooks, Netrona trades through the official Universal Router and handles positions through the official PositionManager.", website: "https://app.uniswap.org", docs: "https://developers.uniswap.org", source: "netrona-curated" },
     },
+    ...(hasContract(ADDR.ORBIO_EXCHANGE)
+      ? [
+          {
+            id: "orbio",
+            name: "Orbio",
+            category: "orderbook" as const,
+            integration: "supported" as const,
+            adapterIds: ["orbio-exchange"],
+            actions: ["swap" as const],
+            contracts: [
+              { address: ADDR.ORBIO_EXCHANGE, role: "Exchange" },
+              { address: ADDR.ORBIO_CREDIT, role: "CREDIT" },
+            ],
+            indexed: { markets: n("orbio"), notes: ["One on-chain ask book: sellers list CREDIT for USDG, and Netrona buys from the cheapest asks."] },
+            metadata: { description: "AI usage on chain: 1 CREDIT pays for 1 USD of Orbio inference. Netrona buys CREDIT from Orbio's own exchange, cheapest asks first.", website: "https://orbio.so", docs: "https://orbio.so/docs", source: "netrona-curated" as const },
+          },
+        ]
+      : []),
     {
       id: "weth",
       name: "Wrapped Ether",

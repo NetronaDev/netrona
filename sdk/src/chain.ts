@@ -69,6 +69,14 @@ const MAINNET_ADDR = {
   MORPHO_ADAPTIVE_IRM: getAddress("0x2BD3d5965B26B51814AC95127B2b80dD6CcC0fa1"),
   MORPHO_VAULT_V2_FACTORY: getAddress("0x0FBad98595b0186dA120E41f77C102beb49f803c"),
   STOCK_TOKEN_REGISTRY: getAddress("0xe10b6f6B275de231345c20D14Ab812db62151b00"),
+  /** Pons gen3 meme hook (PonsV2MemeHook, Sourcify exact_match, checked 2026-12-20): NTR and Orbio agent pools use it */
+  PONS_HOOK: getAddress("0xB496109611aAFb4F4B3792fff19F7bc80e5D65Cc"),
+  /** Pons v2 meme hook (PonsV2MemeHook, Sourcify match, checked 2026-12-20): Orbio's older agent pools (KIVO, OCTIO) use it */
+  PONS_V2_HOOK: getAddress("0xE5e702641eA86f4AE6cc3cDaeD2b886f976be044"),
+  /** Orbio's CREDIT exchange, an on-chain ask book in USDG (ERC1967 proxy to OrbioExchange, Sourcify exact_match, checked 2026-12-20) */
+  ORBIO_EXCHANGE: getAddress("0x6951ffd32630b05e06f50062aea801625a58ebc0"),
+  /** Orbio Credit (CREDIT), 6 decimals, 1 CREDIT = 1 USD of Orbio AI usage */
+  ORBIO_CREDIT: getAddress("0xe33322da1380e61e5ae5dfb21e7f62924c73004c"),
 } as const satisfies Record<string, Address>;
 
 /**

@@ -280,6 +280,7 @@ function headerFor(kind: string) {
   if (kind === "erc4626-vault") return "Total assets";
   if (kind === "morpho-market") return "Lent / borrowed";
   if (kind === "uniswap-v4-pool") return "Indexed";
+  if (kind === "orbio-exchange") return "For sale";
   return "Reserves";
 }
 
@@ -295,6 +296,8 @@ function valueFor(r: Row, s: Record<string, string> | undefined) {
       ? `${compact(s.totalSupplyAssets, d)} / ${compact(s.totalBorrowAssets ?? "0", d)} ${r.sym[0] ?? ""}`
       : "n/a";
   }
+  if (r.kind === "orbio-exchange")
+    return s.creditAtoms ? `${compact(s.creditAtoms, r.dec[1] ?? 6)} ${r.sym[1] ?? "CREDIT"} for ${compact(s.usdgAtoms ?? "0", r.dec[0] ?? 6)} ${r.sym[0] ?? "USDG"}` : "n/a";
   if (s.reserve0 !== undefined)
     return `${compact(s.reserve0, r.dec[0] ?? 18)} ${r.sym[0]} / ${compact(s.reserve1 ?? "0", r.dec[1] ?? 18)} ${r.sym[1]}`;
   return "n/a";

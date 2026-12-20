@@ -8,6 +8,7 @@ export type ProtocolCategory =
   | "wrapper"
   | "rwa"
   | "launchpad"
+  | "orderbook"
   | "staking"
   | "governance"
   | "unknown";
@@ -38,7 +39,7 @@ export type Protocol = {
   metadata: { description: string; website?: string; docs?: string; source: "netrona-curated" | "developer-submitted" };
 };
 
-export type MarketKind = "uniswap-v3-pool" | "uniswap-v4-pool" | "erc4626-vault" | "morpho-market";
+export type MarketKind = "uniswap-v3-pool" | "uniswap-v4-pool" | "erc4626-vault" | "morpho-market" | "orbio-exchange";
 
 export type Market = {
   /** pool/vault address, or the Morpho market id (bytes32) */

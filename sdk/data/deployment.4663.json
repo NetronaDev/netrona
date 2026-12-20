@@ -15,5 +15,7 @@
   "yieldRotator": "0xAcCEBF6ddBE1FA3264DFA21Bdf338EC02fB9ADcB",
   "yieldRotatorBlock": 142113016,
   "strategyFactory": "0x42142F9991805231e43E9a680EB260CF6da1c321",
-  "strategyFactoryBlock": 142152983
+  "strategyFactoryBlock": 142152983,
+  "registryBlock": 141761417,
+  "automationBlock": 141761436
 }

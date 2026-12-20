@@ -116,6 +116,26 @@ export const netronaAutomationAbi = parseAbi([
 // ------------------------------------------------------------ Uniswap V4, Universal Router, Permit2, LP managers
 const POOL_KEY = "(address currency0, address currency1, uint24 fee, int24 tickSpacing, address hooks)";
 
+/** Orbio's CREDIT exchange (OrbioExchange): buying from the ask book and reading it. */
+export const orbioExchangeAbi = parseAbi([
+  "function buy(uint256 usdgIn, uint256 minCreditOut, address recipient, uint256 maxFills) returns (uint256 creditOut, uint256 usdgSpent)",
+  "function getQuote(uint256 usdgIn, uint256 maxFills) view returns ((uint256 creditOut, uint256 usdgSpent, uint256 feeAtoms, uint256 fills, uint8 reason))",
+  "function depth() view returns (uint256 creditAtoms, uint256 usdgAtoms, uint256 levels)",
+  "function bestPrice() view returns (uint32)",
+  "function feeBps() view returns (uint16)",
+  "function paused() view returns (bool)",
+]);
+
+/** Pons v2 meme hook: the same record with the protocol fee recipient in it. */
+export const ponsV2HookAbi = parseAbi([
+  "function launches(bytes32 poolId) view returns (bool registered, bool memecoinIsCurrency0, address memecoin, address quoteToken, address creator, address buybackCreatorRecipient, address protocolFeeRecipient, uint16 creatorTaxBps, uint16 protocolFeeShareBps, uint16 buybackBurnBps, uint16 hookFeeBps, uint16 maxInternalPriceImpactBps, bool buybackEnabled)",
+]);
+
+/** Pons gen3 meme hook: the launch record of a pool (fees it charges on every swap, in basis points). */
+export const ponsHookAbi = parseAbi([
+  "function launches(bytes32 poolId) view returns (bool registered, bool memecoinIsCurrency0, address memecoin, address quoteToken, address creator, address buybackCreatorRecipient, uint16 creatorTaxBps, uint16 protocolFeeShareBps, uint16 buybackBurnBps, uint16 hookFeeBps, uint16 maxInternalPriceImpactBps, bool buybackEnabled, uint64 buybackVestingSeconds)",
+]);
+
 export const v4QuoterAbi = parseAbi([
   `function quoteExactInputSingle((${POOL_KEY} poolKey, bool zeroForOne, uint128 exactAmount, bytes hookData) params) returns (uint256 amountOut, uint256 gasEstimate)`,
 ]);

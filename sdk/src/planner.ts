@@ -101,7 +101,8 @@ export async function bestSwapPath(
   allow?: (adapterId: string) => boolean,
 ): Promise<{ legs: Array<{ edge: Edge; market: Market; out: bigint; fee?: Leg["protocolFee"] }>; out: bigint; tried: number }> {
   let paths = findPaths(g, tokenIn, tokenOut, { maxHops: 2, limit: 16, actions: ["swap"] });
-  if (via !== "best") paths = paths.filter((p) => p.every((e) => e.adapterId === via));
+  // "Uniswap V4 only" takes every V4 adapter, the Pons ones included
+  if (via !== "best") paths = paths.filter((p) => p.every((e) => e.protocolId === via));
   if (allow) paths = paths.filter((p) => p.every((e) => allow(e.adapterId)));
   if (!paths.length) throw new PlanError(`No executable swap route from ${tokenLabel(reg, tokenIn)} to ${tokenLabel(reg, tokenOut)}.`);
   const results = await Promise.all(
@@ -154,6 +155,50 @@ function resolveStepEdge(reg: Registry, g: ProtocolGraph, s: ExecWorkflowStep, c
  * user's wallet: no Netrona contract and no Netrona fee, one transaction per step with a checkpoint after each.
  */
 export async function planWorkflow(
+  client: PublicClient,
+  reg: Registry,
+  wf: WorkflowSpec,
+  opts: { user: Address; deployment?: Deployment | null; graph?: ProtocolGraph },
+): Promise<ExecutionPlan> {
+  const dep = opts.deployment;
+  const stepwise = () => planOnce(client, reg, { ...wf, settings: { ...wf.settings, mode: "stepwise" } }, opts);
+  let atomic: ExecutionPlan;
+  try {
+    atomic = await planOnce(client, reg, wf, opts);
+  } catch (e) {
+    // A route that needs an adapter the router does not run yet (a new on-chain adapter waiting for the owner) still
+    // works step by step, straight to the protocol. Only for "auto": a workflow that asked for atomic keeps the error.
+    if (!(e instanceof PlanError) || wf.settings.mode !== "auto" || !dep || !e.message.startsWith("No executable swap route")) throw e;
+    const p = await stepwise();
+    p.warnings.unshift("A pool on this route is not run by the Netrona router yet, so this plan runs step by step from your wallet.");
+    return p;
+  }
+  // "auto" picked the router, which only sees adapters it runs. When a swap could also go through a protocol the
+  // router does not run yet, compare: step by step wins only when every branch gets at least as much and one gets
+  // over 1% more (it costs more transactions and gas).
+  if (wf.settings.mode !== "auto" || !dep || atomic.mode !== "atomic" || !wf.branches.some((b) => b.steps.some((s) => s.action === "swap"))) return atomic;
+  const g = opts.graph ?? buildGraph(reg);
+  if (!g.actions.some((e) => e.action === "swap" && e.status === "executable" && !dep.adapters[e.adapterId])) return atomic;
+  let alt: ExecutionPlan;
+  try {
+    alt = await stepwise();
+  } catch {
+    return atomic;
+  }
+  const pairs = atomic.branches.map((b, i) => [b, alt.branches[i]] as const);
+  const better =
+    pairs.every(([a, s]) => !!s && !a.terminal && !s.terminal && s.finalToken === a.finalToken && s.expectedFinal >= a.expectedFinal) &&
+    pairs.some(([a, s]) => s!.expectedFinal * 10_000n > a.expectedFinal * 10_100n);
+  if (!better) return atomic;
+  const gain = pairs.reduce((m, [a, s]) => {
+    const pct = a.expectedFinal > 0n ? Number(((s!.expectedFinal - a.expectedFinal) * 10_000n) / a.expectedFinal) / 100 : 0;
+    return Math.max(m, pct);
+  }, 0);
+  alt.warnings.unshift(`Step by step through a protocol the Netrona router does not run yet gives about ${gain.toFixed(1)}% more, so this plan runs from your wallet.`);
+  return alt;
+}
+
+async function planOnce(
   client: PublicClient,
   reg: Registry,
   wf: WorkflowSpec,

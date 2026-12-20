@@ -53,7 +53,6 @@ export const flags = {
   yieldRotator: process.env.NEXT_PUBLIC_FEATURE_YIELD_ROTATOR === "1",
 };
 
-/** WalletConnect (Reown) project id. Phone wallets stay hidden until it is set. */
 /** WalletConnect (Reown) project id: env first, then project.config.json. Null hides "Wallet on your phone". */
 export const walletConnectId = process.env.NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID?.trim() || project.walletConnectProjectId?.trim() || null;
 

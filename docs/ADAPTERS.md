@@ -36,10 +36,12 @@ Before writing an adapter, check Explorer "Detected designs" (`/api/v1/families`
 |---|---|---|---|
 | `uniswap-v3` | Uniswap V3 (SwapRouter02, QuoterV2, NonfungiblePositionManager) | swap; addLiquidity (step by step only) | maintained |
 | `uniswap-v4` | Uniswap V4 (PoolManager, V4Quoter, StateView, Universal Router, PositionManager, Permit2) | swap (hook-free pools, LP fee at most 1%); addLiquidity (step by step only) | maintained |
+| `uniswap-v4-pons`, `uniswap-v4-pons-v2` | Uniswap V4 pools on the Pons gen3 and v2 hooks (PoolManager, V4Quoter, Universal Router; on chain `UniswapV4HookAdapter`, one instance per hook) | swap (NTR, Orbio agent tokens); the plan shows the Pons fee read from the hook's `launches(poolId)` | maintained |
+| `orbio-exchange` (`orbio`) | Orbio CREDIT exchange (OrbioExchange ask book, CREDIT token; on chain `OrbioExchangeAdapter`) | swap, USDG to CREDIT only (selling CREDIT is a resting order on Orbio) | maintained |
 | `erc4626` (`morpho-vaults`) | Morpho Vault V2 and any ERC-4626 vault | deposit, withdraw | maintained |
 | `morpho-blue` | Morpho Blue markets | supply; borrow, repay (step by step only, `stepwiseOnly`) | maintained |
 
-Read only (indexed, no execution yet): Uniswap V4 pools with hooks or fees above 1%, tokenized stock registry.
+Read only (indexed, no execution yet): Uniswap V4 pools with other hooks or fees above 1%, tokenized stock registry.
 
 `nativeActions` lists actions that take native ETH as `msg.value` (Uniswap V4 swaps out of an ETH pool). `stepwiseOnly` lists actions the router never runs; the planner switches the workflow to step by step.
 

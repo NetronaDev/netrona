@@ -1,5 +1,5 @@
 import { encodeFunctionData, zeroAddress, type Address, type Hex } from "viem";
-import { ADDR, CHAIN_ID } from "../chain";
+import { ADDR, CHAIN_ID, hasContract } from "../chain";
 import { erc20Abi, permit2Abi, v4QuoterAbi, v4StateViewAbi, wethAbi } from "../abis";
 import type { AdapterSpec, DirectTx } from "./types";
 import type { Edge, Market } from "../types";
@@ -11,17 +11,30 @@ const FEE_LABEL = (fee: number) => `${(fee / 10_000).toFixed(fee % 100 === 0 ? 2
 /** Pools above this LP fee are indexed but not routed: a 30% to 90% fee is a trap, not a market. */
 export const V4_MAX_FEE = 10_000;
 
-/** Why a V4 pool is not executable, or undefined when it is. Hooks are third-party code the PoolManager calls, so only hook-free pools run. */
+/** Which checked Pons hook a pool uses, if any. Netrona routes these through its own adapters (uniswapV4Pons.ts). */
+export function ponsHookOf(m: Market): "gen3" | "v2" | undefined {
+  if (m.kind !== "uniswap-v4-pool") return undefined;
+  const h = (m.params.hooks as string | undefined)?.toLowerCase();
+  if (hasContract(ADDR.PONS_HOOK) && h === ADDR.PONS_HOOK.toLowerCase()) return "gen3";
+  if (hasContract(ADDR.PONS_V2_HOOK) && h === ADDR.PONS_V2_HOOK.toLowerCase()) return "v2";
+  return undefined;
+}
+export const isPonsPool = (m: Market) => !!ponsHookOf(m);
+
+/**
+ * Why a V4 pool is not executable, or undefined when it is. Hooks are third-party code the PoolManager calls, so only
+ * hook-free pools run, plus pools on the hooks Netrona checked (Pons gen3 and v2).
+ */
 export function v4Blocker(m: Market): string | undefined {
-  if ((m.params.hooks as string)?.toLowerCase() !== zeroAddress) return "Pool has a hook contract; only hook-free pools are routed";
+  if (!isPonsPool(m) && (m.params.hooks as string)?.toLowerCase() !== zeroAddress) return "Pool has a hook contract Netrona has not checked";
   if (Number(m.params.fee) > V4_MAX_FEE) return `Pool fee is ${FEE_LABEL(Number(m.params.fee))}`;
   if (BigInt(m.state.liquidity ?? "0") === 0n) return "Pool has no active liquidity";
   return undefined;
 }
 
-const zeroForOneOf = (m: Market, tokenIn: Address) => currencyOf(m, tokenIn).toLowerCase() === (m.tokens[0] as string).toLowerCase();
+export const zeroForOneOf = (m: Market, tokenIn: Address) => currencyOf(m, tokenIn).toLowerCase() === (m.tokens[0] as string).toLowerCase();
 
-async function quoteSwap(client: Parameters<AdapterSpec["quote"]>[0], m: Market, zeroForOne: boolean, amountIn: bigint) {
+export async function quoteSwap(client: Parameters<AdapterSpec["quote"]>[0], m: Market, zeroForOne: boolean, amountIn: bigint) {
   const { result } = await client.simulateContract({
     address: ADDR.UNI_V4_QUOTER,
     abi: v4QuoterAbi,
@@ -137,7 +150,7 @@ export const uniswapV4Adapter: AdapterSpec = {
     maxHops: 1,
     notes: [
       "Official PoolManager, V4Quoter, Universal Router 2.1.2 and PositionManager only.",
-      "Only hook-free pools with an LP fee up to 1% are routed.",
+      "Only hook-free pools with an LP fee up to 1% are routed here; pools on the checked Pons hooks have their own adapter.",
       "ERC-20 payments go through Permit2 with an exact amount that expires after 30 minutes.",
     ],
     errors: { V4TooLittleReceived: "Price moved past your slippage limit.", MaximumAmountExceeded: "Price moved; the position needs more than the amounts set aside.", AllowanceExpired: "The Permit2 allowance expired. Quote again." },

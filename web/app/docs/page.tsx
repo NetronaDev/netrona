@@ -137,8 +137,10 @@ const SECTIONS: Array<{ id: string; title: string; body: React.ReactNode }> = [
           is below <code>minFinalOut</code>. The router calls only adapters on
           its <code>isAdapter</code> allowlist, snapshots its balances first
           and returns anything above them, so it holds no tokens once the
-          transaction ends. Uniswap V4 steps run only in pools without hooks,
-          and the V4 adapter accepts its callback only from the PoolManager.
+          transaction ends. Uniswap V4 steps run only in pools without hooks
+          or on the two Pons hooks Netrona checked, and a Pons pool goes
+          through an adapter fixed to its hook. The V4 adapters accept their
+          callback only from the PoolManager.
         </p>
         <p>
           Every ERC-20 approval is for the exact amount a step uses. An

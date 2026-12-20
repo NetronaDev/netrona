@@ -19,6 +19,8 @@ const LOGOS: Record<string, string> = {
   INTC: "/tokens/intc.svg",
   MSTR: "/tokens/mstr.svg",
   SPCX: "/tokens/spcx.svg",
+  ORBIO: "/tokens/orbio.png",
+  NTR: "/netrona-icon.svg", // Netrona's own token // orbio.so/icon.png, the issuer's own mark, 2026-12-20
 };
 
 /** Logo file of a token, or undefined when it has none (callers then draw a lettered tile). */
@@ -53,6 +55,7 @@ export function TokenIcon({ symbol, address, size = 20 }: { symbol: string; addr
 const PROTOCOL_LOGOS: Array<[RegExp, string]> = [
   [/uniswap/i, "/protocols/uniswap.svg"],
   [/morpho/i, "/protocols/morpho.svg"],
+  [/orbio/i, "/tokens/orbio.png"],
   [/wrapped ether|^weth$/i, "/protocols/weth.svg"],
   [/robinhood|stock token/i, "/protocols/robinhood.svg"],
 ];

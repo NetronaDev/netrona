@@ -103,6 +103,9 @@ export function noLiquidity(m: Market): string | null {
       return big(m.state.totalAssets) > 0n ? null : "Vault holds no assets at the indexed block";
     case "morpho-market":
       return big(m.state.totalSupplyAssets) > 0n ? null : "Market has no supply at the indexed block";
+    case "orbio-exchange":
+      if (m.state.paused === "true") return "Orbio has paused the exchange";
+      return big(m.state.creditAtoms) > 0n ? null : "No CREDIT for sale at the indexed block";
     default:
       return null;
   }

@@ -27,7 +27,7 @@ export function parseDeployment(raw: unknown): Deployment | null {
   const router = a("router");
   if (!router) return null;
   const adapters: Record<string, Address> = {};
-  const map: Record<string, string> = { "uniswap-v3": "uniswapV3Adapter", "uniswap-v4": "uniswapV4Adapter", erc4626: "erc4626Adapter", "morpho-blue": "morphoBlueAdapter" };
+  const map: Record<string, string> = { "uniswap-v3": "uniswapV3Adapter", "uniswap-v4": "uniswapV4Adapter", "uniswap-v4-pons": "uniswapV4PonsAdapter", "uniswap-v4-pons-v2": "uniswapV4PonsV2Adapter", "orbio-exchange": "orbioExchangeAdapter", erc4626: "erc4626Adapter", "morpho-blue": "morphoBlueAdapter" };
   for (const [id, key] of Object.entries(map)) {
     const v = a(key);
     if (v) adapters[id] = v;

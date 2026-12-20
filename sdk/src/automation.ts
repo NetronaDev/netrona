@@ -135,7 +135,7 @@ const asTopic = (a: Address) => `0x${a.slice(2).toLowerCase().padStart(64, "0")}
 export async function readRules(client: PublicClient, dep: Deployment, owner?: Address): Promise<Rule[]> {
   if (!dep.automation) return [];
   const latest = await client.getBlockNumber();
-  const from = BigInt(dep.automationBlock ?? 0);
+  const from = BigInt(dep.automationBlock ?? dep.startBlock ?? 0);
   const [created, runs] = await Promise.all([
     scanLogs(client, { address: dep.automation, topic0: TOPIC.created, topics: owner ? [null, asTopic(owner)] : undefined, fromBlock: from, toBlock: latest }),
     scanLogs(client, { address: dep.automation, topic0: TOPIC.run, fromBlock: from, toBlock: latest }),

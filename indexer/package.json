@@ -7,6 +7,7 @@
     "discover": "tsx src/discover.ts",
     "discover:testnet": "tsx src/discover-testnet.ts",
     "curate": "tsx src/curate.ts",
+    "pons": "tsx src/pons-tokens.ts",
     "watch": "tsx src/discover.ts --watch",
     "keeper": "tsx src/keeper.ts",
     "keeper:testnet": "tsx src/keeper-testnet.ts",

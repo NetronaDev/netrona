@@ -16,8 +16,9 @@ import {
   type NodeChange,
   type NodeProps,
   type ReactFlowInstance,
+  useStore,
 } from "@xyflow/react";
-import { ArrowDownUp, ArrowRight, MousePointerClick, RotateCcw, X } from "lucide-react";
+import { ArrowDownUp, ArrowRight, ArrowUpRight, MousePointerClick, RotateCcw, X } from "lucide-react";
 import { TokenIcon } from "./tokens";
 import { STROKE } from "./icons";
 import { amount as fmtAmount } from "@/lib/format";
@@ -52,6 +53,7 @@ const PROTOCOL_COLOR: Record<string, string> = {
   "morpho-vaults": "var(--graph-vaults)",
   "morpho-blue": "var(--graph-blue)",
   weth: "var(--graph-weth)",
+  orbio: "var(--graph-orbio)",
 };
 const colorOf = (pid: string) => PROTOCOL_COLOR[pid] ?? "var(--graph-other)";
 
@@ -63,14 +65,18 @@ type Look = { dim: boolean; active: boolean; near: boolean };
 type TokenNodeData = { label: string; address: string };
 type PosNodeData = { label: string; protocolName: string; protocolId: string };
 type SpokeData = {
-  color: string;
-  state: "base" | "near" | "dim" | "route";
+  /** one colour per protocol on this pair, most markets first; drawn as parallel lines */
+  colors: string[];
+  state: "base" | "near" | "dim" | "route" | "picked";
   dashed: boolean;
   width: number;
   /** the route runs from target to source, so the moving dot goes backwards */
   reverse: boolean;
   still: boolean;
+  /** live events crossing this line right now; forward = source to target */
+  pulses: Array<{ id: number; forward: boolean }>;
 };
+type Pulse = { id: number; key: string; forward: boolean };
 
 const handle = "!h-1 !w-1 !min-h-0 !min-w-0 !border-0 !bg-transparent";
 const Centre = () => (
@@ -96,10 +102,15 @@ const lookAttrs = (d: Look) => ({
 /** Node sizes are fixed so the ring layout can centre them exactly. */
 const TOKEN = { w: 68, h: 60 };
 const HUB = { w: 96, h: 84 };
-const POS = { w: 156, h: 52 };
+const POS = { w: 184, h: 60 };
+
+/** Labels keep at least ~10.5 px on screen when the map is zoomed out (phones), without growing past 2.4x. */
+const zoomSel = (s: { transform: [number, number, number] }) => s.transform[2];
+const labelPx = (base: number, zoom: number) => Math.min(base * 2.4, Math.max(base, 10.5 / Math.max(zoom, 0.01)));
 
 function TokenNode({ id, data }: NodeProps<FlowNode<TokenNodeData>>) {
   const ctx = useContext(LookCtx);
+  const zoom = useStore(zoomSel);
   const hub = ctx.hub(id);
   const size = hub ? 44 : 30;
   return (
@@ -112,13 +123,16 @@ function TokenNode({ id, data }: NodeProps<FlowNode<TokenNodeData>>) {
       <span className="gv-orb relative grid place-items-center rounded-full" style={{ width: size + 10, height: size + 10 }}>
         <TokenIcon symbol={data.label} address={data.address} size={size} />
       </span>
-      <span className={`gv-label font-mono leading-none ${hub ? "text-[13px] font-medium" : "text-[11.5px]"}`}>{data.label}</span>
+      <span className={`gv-label whitespace-nowrap font-mono leading-none ${hub ? "font-medium" : ""}`} style={{ fontSize: labelPx(hub ? 13 : 11.5, zoom) }}>
+        {data.label}
+      </span>
     </div>
   );
 }
 
 function PosNode({ id, data }: NodeProps<FlowNode<PosNodeData>>) {
   const ctx = useContext(LookCtx);
+  const zoom = useStore(zoomSel);
   return (
     <div
       className="gv-node gv-pos grid place-items-center rounded-xl border border-dashed px-3 text-center"
@@ -127,8 +141,8 @@ function PosNode({ id, data }: NodeProps<FlowNode<PosNodeData>>) {
     >
       <Centre />
       <span>
-        <span className="block text-[12.5px] font-medium leading-tight text-ink-text">{data.label}</span>
-        <span className="block font-mono text-[11px] leading-tight" style={{ color: colorOf(data.protocolId) }}>
+        <span className="block font-medium leading-tight text-ink-text" style={{ fontSize: labelPx(14, zoom) }}>{data.label}</span>
+        <span className="block font-mono leading-tight" style={{ color: colorOf(data.protocolId), fontSize: labelPx(12, zoom) }}>
           {data.protocolName}
         </span>
       </span>
@@ -136,27 +150,56 @@ function PosNode({ id, data }: NodeProps<FlowNode<PosNodeData>>) {
   );
 }
 
-function Spoke({ sourceX, sourceY, targetX, targetY, data }: EdgeProps<FlowEdge<SpokeData>>) {
-  const d = `M${sourceX},${sourceY} L${targetX},${targetY}`;
+function Spoke({ id, sourceX, sourceY, targetX, targetY, data }: EdgeProps<FlowEdge<SpokeData>>) {
   const s = data!;
-  const hot = s.state === "route" || s.state === "near";
+  const d = `M${sourceX},${sourceY} L${targetX},${targetY}`;
+  const hot = s.state === "route" || s.state === "near" || s.state === "picked";
+  // parallel lines, one per protocol, spread across the line's normal
+  const len = Math.hypot(targetX - sourceX, targetY - sourceY) || 1;
+  const nx = -(targetY - sourceY) / len;
+  const ny = (targetX - sourceX) / len;
+  const k = s.colors.length;
+  // lanes sit apart enough that each protocol keeps its own colour instead of blending
+  const gap = 3.6;
+  const w = k > 1 ? 1.15 : s.width;
+  const lane = (i: number) => {
+    const o = (i - (k - 1) / 2) * gap;
+    return `M${sourceX + nx * o},${sourceY + ny * o} L${targetX + nx * o},${targetY + ny * o}`;
+  };
   return (
     <g className="gv-spoke" data-state={s.state}>
-      {s.state === "route" && <path d={d} fill="none" stroke="var(--accent-bright)" strokeOpacity="0.3" strokeWidth={10} strokeLinecap="round" />}
-      <path
-        d={d}
-        fill="none"
-        stroke={s.state === "route" ? "var(--accent-bright)" : s.color}
-        strokeWidth={s.state === "route" ? 2.5 : hot ? 2 : s.width}
-        strokeDasharray={s.dashed && s.state !== "route" ? "4 4" : undefined}
-        strokeLinecap="round"
-        className={hot && !s.dashed ? "flow-dash" : undefined}
-      />
+      {/* wide invisible stroke so a thin line is easy to point at and tap */}
+      <path d={d} fill="none" stroke="transparent" strokeWidth={16} className="gv-hit" aria-hidden />
+      {(s.state === "route" || s.state === "picked") && <path d={d} fill="none" stroke="var(--accent-bright)" strokeOpacity="0.3" strokeWidth={10 + k * 2} strokeLinecap="round" />}
+      {s.state === "route" ? (
+        <path d={d} fill="none" stroke="var(--accent-bright)" strokeWidth={2.5} strokeLinecap="round" className="flow-dash" />
+      ) : (
+        s.colors.map((c, i) => (
+          <path
+            key={i}
+            d={lane(i)}
+            fill="none"
+            stroke={c}
+            strokeWidth={hot ? w + 0.7 : w}
+            strokeDasharray={s.dashed ? "4 4" : undefined}
+            strokeLinecap="round"
+            className={hot && !s.dashed ? "flow-dash" : undefined}
+          />
+        ))
+      )}
       {s.state === "route" && !s.still && (
         <circle r={4.5} fill="var(--on-accent)" stroke="var(--accent-bright)" strokeWidth={2}>
           <animateMotion dur="1.6s" repeatCount="indefinite" path={d} keyPoints={s.reverse ? "1;0" : "0;1"} keyTimes="0;1" calcMode="linear" />
         </circle>
       )}
+      {!s.still &&
+        s.pulses.map((p) => (
+          <g key={`${id}-${p.id}`}>
+            <circle r={3.2} fill="var(--ink-text)" className="gv-pulse">
+              <animateMotion dur="1.2s" repeatCount="1" fill="freeze" path={d} keyPoints={p.forward ? "0;1" : "1;0"} keyTimes="0;1" calcMode="linear" />
+            </circle>
+          </g>
+        ))}
     </g>
   );
 }
@@ -225,7 +268,7 @@ function layout(data: GraphData, view: View) {
     const n = data.positions.length;
     data.positions.forEach((p, i) => {
       const a = -Math.PI / 2 + (i / Math.max(1, n)) * Math.PI * 2;
-      const r = n > 1 ? 105 : 0;
+      const r = n > 1 ? 135 : 0;
       pos.set(p.id, at(r * Math.cos(a), r * Math.sin(a), POS));
     });
   }
@@ -252,6 +295,10 @@ export function GraphView({ data }: { data: GraphData }) {
   const [rf, setRf] = useState<ReactFlowInstance | null>(null);
   const [reduced, setReduced] = useState(false);
   const [narrow, setNarrow] = useState(false);
+  /** the line the visitor picked, as its pair key "a|b" */
+  const [pair, setPair] = useState<string | null>(null);
+  const live = useLiveActivity();
+  const [pulses, setPulses] = useState<Pulse[]>([]);
 
   useEffect(() => {
     const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -270,7 +317,11 @@ export function GraphView({ data }: { data: GraphData }) {
   }, []);
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setFocus(null);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setFocus(null);
+      setPair(null);
+    };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
@@ -315,19 +366,49 @@ export function GraphView({ data }: { data: GraphData }) {
 
   // one line per node pair in the current view; the protocols behind it are listed in the side panel
   const drawn = useMemo(() => {
-    const m = new Map<string, { key: string; a: string; b: string; protocols: Set<string>; executable: boolean }>();
+    const m = new Map<string, { key: string; a: string; b: string; protocols: Set<string>; markets: Map<string, number>; executable: boolean }>();
     for (const e of data.edges) {
       if (hidden.has(e.protocolId)) continue;
       const touchesPos = isPos(e.from) || isPos(e.to);
       if ((view === "swaps") === touchesPos) continue;
       const key = pairKey(e.from, e.to);
-      const cur = m.get(key) ?? { key, a: e.from, b: e.to, protocols: new Set<string>(), executable: false };
+      const cur = m.get(key) ?? { key, a: e.from, b: e.to, protocols: new Set<string>(), markets: new Map<string, number>(), executable: false };
       cur.protocols.add(e.protocolId);
+      cur.markets.set(e.protocolId, Math.max(cur.markets.get(e.protocolId) ?? 0, e.markets));
       cur.executable ||= e.executable;
       m.set(key, cur);
     }
     return [...m.values()];
   }, [data.edges, hidden, view]);
+
+  // live layer: each poll's events are replayed over the next 10 s as dots running along their line
+  const drawnKeys = useMemo(() => new Map(drawn.map((e) => [e.key, e.a])), [drawn]);
+  useEffect(() => {
+    if (!live.data || reduced) return;
+    const nodeOf = (addr: string | undefined, pid: string) => (addr ? `t:${addr.toLowerCase()}` : `pos:${pid}`);
+    const evs = live.data.events
+      .map((ev) => {
+        const a = nodeOf(ev.tokenIn, ev.protocolId);
+        const b = ev.tokenOut ? nodeOf(ev.tokenOut, ev.protocolId) : `pos:${ev.protocolId}`;
+        const key = pairKey(a, b);
+        const src = drawnKeys.get(key);
+        return src ? { key, forward: src === a } : null;
+      })
+      .filter((x): x is { key: string; forward: boolean } => !!x)
+      .reverse(); // oldest first
+    const pick = evs.length > 14 ? evs.filter((_, i) => i % Math.ceil(evs.length / 14) === 0) : evs;
+    const timers: Array<ReturnType<typeof setTimeout>> = [];
+    pick.forEach((ev, i) => {
+      timers.push(
+        setTimeout(() => {
+          const id = nextPulseId();
+          setPulses((ps) => [...ps.slice(-24), { id, key: ev.key, forward: ev.forward }]);
+          timers.push(setTimeout(() => setPulses((ps) => ps.filter((p) => p.id !== id)), 1300));
+        }, Math.round((i * 9500) / Math.max(1, pick.length))),
+      );
+    });
+    return () => timers.forEach(clearTimeout);
+  }, [live.data, drawnKeys, reduced]);
 
   const active = focus ?? hover;
   const connected = useMemo(() => {
@@ -336,18 +417,19 @@ export function GraphView({ data }: { data: GraphData }) {
     for (const e of drawn) if (e.a === active || e.b === active) s.add(e.a).add(e.b);
     return s;
   }, [active, drawn]);
-  const routeNodes = useMemo(() => (highlight ? new Set([...highlight.keys()].flatMap((k) => k.split("|"))) : null), [highlight]);
+  const routeNodes = useMemo(() => (highlight && view === "swaps" ? new Set([...highlight.keys()].flatMap((k) => k.split("|"))) : null), [highlight, view]);
+  const pairNodes = useMemo(() => (pair ? new Set(pair.split("|")) : null), [pair]);
 
   const lookCtx = useMemo(
     () => ({
       look: (id: string): Look => ({
-        dim: connected ? !connected.has(id) : routeNodes ? !routeNodes.has(id) : false,
-        active: active === id || (!active && !!routeNodes?.has(id)),
+        dim: connected ? !connected.has(id) : pairNodes ? !pairNodes.has(id) : routeNodes ? !routeNodes.has(id) : false,
+        active: active === id || (!active && !!(pairNodes ?? routeNodes)?.has(id)),
         near: !!connected?.has(id) && active !== id,
       }),
       hub: (id: string) => view === "swaps" && HUBS.includes(byId.get(id)?.label ?? ""),
     }),
-    [connected, routeNodes, active, view, byId],
+    [connected, routeNodes, pairNodes, active, view, byId],
   );
 
   // React Flow owns the node list after the first render (it adds each node's measured size). A view change only
@@ -377,10 +459,12 @@ export function GraphView({ data }: { data: GraphData }) {
   const edges = useMemo<FlowEdge<SpokeData>[]>(
     () =>
       drawn.map((e) => {
-        const hl = highlight?.get(e.key);
+        const hl = view === "swaps" ? highlight?.get(e.key) : undefined;
         const near = !!active && (e.a === active || e.b === active);
-        const state: SpokeData["state"] = hl && !active ? "route" : near ? "near" : active || highlight ? "dim" : "base";
-        const one = e.protocols.size === 1 ? [...e.protocols][0]! : null;
+        const picked = pair === e.key;
+        const state: SpokeData["state"] = picked && !active ? "picked" : hl && !active && !pair ? "route" : near ? "near" : active || pair || (highlight && view === "swaps") ? "dim" : "base";
+        const order = [...e.markets.entries()].sort((x, y) => y[1] - x[1]).map(([p]) => p);
+        const total = [...e.markets.values()].reduce((x, y) => x + y, 0);
         return {
           id: e.key,
           source: e.a,
@@ -389,16 +473,18 @@ export function GraphView({ data }: { data: GraphData }) {
           className: "edge-in",
           zIndex: state === "route" || state === "near" ? 1 : 0,
           data: {
-            color: one ? colorOf(one) : "var(--ink-text-2)",
+            colors: order.map(colorOf),
             state,
             dashed: !e.executable,
-            width: 1.2 + (e.protocols.size - 1) * 0.6,
+            // more markets on the pair, thicker lines (1 market 1.1 px, 16 or more about 2.3 px)
+            width: Math.min(2.4, 1.1 + Math.log2(Math.max(1, total)) * 0.3),
             reverse: !!hl && hl.from === e.b,
             still: reduced,
+            pulses: pulses.filter((p) => p.key === e.key).map((p) => ({ id: p.id, forward: p.forward })),
           },
         };
       }),
-    [drawn, highlight, active, reduced],
+    [drawn, highlight, active, reduced, pair, view, pulses],
   );
 
   // re-fit when the view changes so the ring always fills the stage
@@ -507,7 +593,7 @@ export function GraphView({ data }: { data: GraphData }) {
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_360px]">
       {/* stage */}
       <LookCtx.Provider value={lookCtx}>
-      <div className="gv-stage relative min-w-0 h-[68dvh] min-h-[460px] overflow-hidden rounded-2xl text-ink-text lg:h-[calc(100dvh-140px)] lg:min-h-[600px]">
+      <div className="gv-stage relative min-w-0 h-[68dvh] min-h-[460px] overflow-hidden rounded-2xl text-ink-text lg:h-[calc(100dvh-250px)] lg:min-h-[540px]">
         <div className="grid-ink pointer-events-none absolute inset-0 opacity-40" aria-hidden />
         {!rf && (
           <div className="absolute inset-0 z-10 grid place-items-center" aria-hidden>
@@ -540,10 +626,20 @@ export function GraphView({ data }: { data: GraphData }) {
           nodesConnectable={false}
           nodesDraggable={false}
           elementsSelectable={false}
-          onNodeClick={(_, n) => setFocus((f) => (f === n.id ? null : n.id))}
+          onNodeClick={(_, n) => {
+            setPair(null);
+            setFocus((f) => (f === n.id ? null : n.id));
+          }}
+          onEdgeClick={(_, e) => {
+            setFocus(null);
+            setPair((p) => (p === e.id ? null : e.id));
+          }}
           onNodeMouseEnter={(_, n) => setHover(n.id)}
           onNodeMouseLeave={() => setHover(null)}
-          onPaneClick={() => setFocus(null)}
+          onPaneClick={() => {
+            setFocus(null);
+            setPair(null);
+          }}
           minZoom={0.3}
           maxZoom={2.2}
           zoomOnScroll={false}
@@ -576,6 +672,7 @@ export function GraphView({ data }: { data: GraphData }) {
                 onClick={() => {
                   setView(v);
                   setFocus(null);
+                  setPair(null);
                 }}
                 aria-pressed={view === v}
                 className={`flex min-h-8 items-center gap-1.5 rounded-md px-3 transition-colors duration-150 ${view === v ? "bg-ink-text text-ink" : "text-ink-text-2 hover:text-ink-text"}`}
@@ -628,8 +725,9 @@ export function GraphView({ data }: { data: GraphData }) {
             </div>
           ) : (
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border border-ink-line bg-ink-2/90 px-3 py-2 text-[11.5px] text-ink-text-2">
+              <LiveStatus live={live} />
               <span className="hidden items-center gap-1.5 sm:flex">
-                <MousePointerClick size={13} strokeWidth={STROKE} aria-hidden /> Point to light up, tap for details
+                <MousePointerClick size={13} strokeWidth={STROKE} aria-hidden /> Tap a token or a line for details
               </span>
               <span className="flex items-center gap-1.5">
                 <svg width="18" height="2" aria-hidden>
@@ -795,7 +893,24 @@ export function GraphView({ data }: { data: GraphData }) {
         </div>
 
         <div className="rounded-2xl border border-line bg-card p-4">
-          {!focus ? (
+          {pair ? (
+            <PairPanel
+              pairKey={pair}
+              label={label}
+              token={(id) => byId.get(id)}
+              onClose={() => setPair(null)}
+              onRoute={(a, b) => {
+                const sa = label(a) === "WETH" ? "ETH" : label(a);
+                const sb = label(b) === "WETH" ? "ETH" : label(b);
+                if (!symbols.includes(sa) || !symbols.includes(sb) || sa === sb) return;
+                setFrom(sa);
+                setTo(sb);
+                setAmt(sa === "USDG" ? "100" : sa === "ETH" ? "0.1" : "1");
+                setPair(null);
+                setArmed(true);
+              }}
+            />
+          ) : !focus ? (
             <>
               <p className="eyebrow mb-2.5">Inspect a token</p>
               <div className="flex flex-wrap gap-1.5">
@@ -841,9 +956,21 @@ export function GraphView({ data }: { data: GraphData }) {
                   const ot = byId.get(other);
                   return (
                     <li key={other} className="rounded-lg px-2 py-1.5 transition-colors hover:bg-raised" onMouseEnter={() => setHover(other)} onMouseLeave={() => setHover(null)}>
-                      <p className="flex items-center gap-2 font-medium">
-                        {ot && <TokenIcon symbol={ot.label} address={ot.address} size={18} />}
-                        {label(other)}
+                      <p className="flex items-center justify-between gap-2 font-medium">
+                        <span className="flex items-center gap-2">
+                          {ot && <TokenIcon symbol={ot.label} address={ot.address} size={18} />}
+                          {label(other)}
+                        </span>
+                        <button
+                          onClick={() => {
+                            setHover(null);
+                            setFocus(null);
+                            setPair(pairKey(focus, other));
+                          }}
+                          className="text-[12px] font-normal text-text-3 underline decoration-line-strong underline-offset-2 hover:text-text"
+                        >
+                          Markets
+                        </button>
                       </p>
                       <p className="mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 pl-[26px] text-[12px] text-text-3">
                         {es.map((e) => (
@@ -908,5 +1035,191 @@ function TokenSelect({
         <path d="M2 3.5l3 3 3-3" fill="none" stroke="currentColor" strokeWidth="1.5" />
       </svg>
     </label>
+  );
+}
+
+/** Unique even across a hot reload of this module, which resets plain counters while old dots are still on screen. */
+let pulseSeq = 0;
+const nextPulseId = () => Date.now() * 1000 + (pulseSeq++ % 1000);
+
+type ActivityResp = {
+  head: string;
+  seconds: number;
+  events: Array<{ protocolId: string; kind: string; tokenIn: string; tokenOut?: string; tx: string }>;
+};
+type Live = { data: ActivityResp | null; failed: boolean };
+
+/** One poll of the live feed every 10 s while the tab is visible; the server shares one chain read between visitors. */
+function useLiveActivity(): Live {
+  const [state, setState] = useState<Live>({ data: null, failed: false });
+  useEffect(() => {
+    let stop = false;
+    let t: ReturnType<typeof setTimeout>;
+    const tick = async () => {
+      if (document.visibilityState === "visible") {
+        try {
+          const r = await fetch("/api/v1/activity");
+          if (!r.ok) throw new Error(String(r.status));
+          const j = (await r.json()) as ActivityResp;
+          if (!stop) setState({ data: j, failed: false });
+        } catch {
+          if (!stop) setState((s) => ({ data: s.data, failed: true }));
+        }
+      }
+      if (!stop) t = setTimeout(tick, 10_000);
+    };
+    void tick();
+    const onVis = () => {
+      if (document.visibilityState === "visible") {
+        clearTimeout(t);
+        void tick();
+      }
+    };
+    document.addEventListener("visibilitychange", onVis);
+    return () => {
+      stop = true;
+      clearTimeout(t);
+      document.removeEventListener("visibilitychange", onVis);
+    };
+  }, []);
+  return state;
+}
+
+function LiveStatus({ live }: { live: Live }) {
+  if (!live.data && !live.failed) {
+    return <span className="skeleton inline-block h-3 w-28 rounded" aria-hidden />;
+  }
+  if (live.failed || !live.data) {
+    return <span className="flex items-center gap-1.5">Live feed paused, retrying</span>;
+  }
+  const n = live.data.events.length;
+  return (
+    <span className="flex items-center gap-1.5 text-ink-text" title={`Events in indexed markets up to block ${Number(live.data.head).toLocaleString("en-US")}`}>
+      <span className="live-dot h-1.5 w-1.5 rounded-full bg-up" aria-hidden />
+      Live · <span className="num">{n}</span> {n === 1 ? "event" : "events"} in <span className="num">{live.data.seconds}</span>s
+    </span>
+  );
+}
+
+type PairResp = {
+  indexedAtBlock?: number;
+  markets?: Array<{
+    id: string;
+    protocolId: string;
+    protocolName: string;
+    name: string;
+    executable: boolean;
+    link: string;
+    facts: Array<{ label: string; value: string }>;
+  }>;
+  error?: { message: string };
+};
+
+/** What one line of the map stands for: every market on the pair, read on the server at the newest indexed block. */
+function PairPanel({
+  pairKey: key,
+  label,
+  token,
+  onClose,
+  onRoute,
+}: {
+  pairKey: string;
+  label: (id: string) => string;
+  token: (id: string) => { label: string; address: string } | undefined;
+  onClose: () => void;
+  onRoute: (a: string, b: string) => void;
+}) {
+  const [a, b] = key.split("|") as [string, string];
+  const [res, setRes] = useState<PairResp | null>(null);
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    let live = true;
+    setRes(null);
+    fetch(`/api/v1/graph/pair?a=${encodeURIComponent(a)}&b=${encodeURIComponent(b)}`)
+      .then(async (r) => {
+        const j = (await r.json()) as PairResp;
+        if (live) setRes(r.ok ? j : { error: j.error ?? { message: "The markets could not be read. Try again." } });
+      })
+      .catch(() => live && setRes({ error: { message: "The markets could not be read. Try again." } }));
+    return () => {
+      live = false;
+    };
+  }, [a, b, n]);
+  const ta = token(a);
+  const tb = token(b);
+  const swappable = !isPos(a) && !isPos(b);
+  return (
+    <div key={key} className="fade-in">
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex items-center gap-2.5">
+          <span className="flex -space-x-2">
+            {ta && <TokenIcon symbol={ta.label} address={ta.address} size={30} />}
+            {tb && <TokenIcon symbol={tb.label} address={tb.address} size={30} />}
+          </span>
+          <div>
+            <p className="text-[16px] font-medium leading-tight">
+              {label(a)} <span className="text-text-3">/</span> {label(b)}
+            </p>
+            <p className="num text-[12px] text-text-3">
+              {res?.markets ? `${res.markets.length} ${res.markets.length === 1 ? "market" : "markets"} · block ${Number(res.indexedAtBlock ?? 0).toLocaleString("en-US")}` : "Reading markets"}
+            </p>
+          </div>
+        </div>
+        <button onClick={onClose} aria-label="Close" className="grid h-8 w-8 place-items-center rounded-md text-text-3 transition-colors hover:bg-raised hover:text-text">
+          <X size={15} strokeWidth={STROKE} aria-hidden />
+        </button>
+      </div>
+      {swappable && (
+        <button onClick={() => onRoute(a, b)} className="btn btn-secondary btn-sm mt-3 w-full">
+          Find paths {label(a) === "WETH" ? "ETH" : label(a)} to {label(b) === "WETH" ? "ETH" : label(b)}
+        </button>
+      )}
+      <div className="panel-scroll mt-3 max-h-[340px] overflow-auto" aria-live="polite">
+        {!res ? (
+          <div className="space-y-2" aria-hidden>
+            <div className="skeleton h-16 rounded-lg" />
+            <div className="skeleton h-16 rounded-lg opacity-60" />
+          </div>
+        ) : res.error ? (
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[13px] text-down">{res.error.message}</p>
+            <button onClick={() => setN((x) => x + 1)} className="btn btn-secondary btn-sm shrink-0">
+              Try again
+            </button>
+          </div>
+        ) : res.markets!.length === 0 ? (
+          <p className="text-[13px] text-text-2">No indexed market links these two right now.</p>
+        ) : (
+          <ul className="space-y-1.5">
+            {res.markets!.slice(0, 12).map((m) => (
+              <li key={m.id} className="rounded-lg border border-line px-3 py-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="flex min-w-0 items-center gap-1.5 text-[13px] font-medium">
+                    <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: colorOf(m.protocolId) }} />
+                    <span className="truncate">{m.protocolName}</span>
+                    {!m.executable && <span className="shrink-0 rounded bg-raised px-1.5 text-[11px] font-normal text-text-3">read only</span>}
+                  </span>
+                  <a href={m.link} target="_blank" rel="noreferrer" className="inline-flex shrink-0 items-center gap-0.5 text-[12px] text-text-3 hover:text-text">
+                    Contract <ArrowUpRight size={12} strokeWidth={STROKE} aria-hidden />
+                  </a>
+                </div>
+                {m.name && <p className="mt-0.5 truncate text-[12px] text-text-2">{m.name}</p>}
+                <dl className="mt-1.5 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-0.5 text-[12px]">
+                  {m.facts.map((f) => (
+                    <Fragment key={f.label}>
+                      <dt className="text-text-3">{f.label}</dt>
+                      <dd className="num truncate text-right" title={f.value}>
+                        {f.value}
+                      </dd>
+                    </Fragment>
+                  ))}
+                </dl>
+              </li>
+            ))}
+            {res.markets!.length > 12 && <li className="px-1 text-[12px] text-text-3">{res.markets!.length - 12} smaller markets not shown.</li>}
+          </ul>
+        )}
+      </div>
+    </div>
   );
 }

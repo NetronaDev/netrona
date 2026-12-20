@@ -1,5 +1,6 @@
 import { formatUnits, getAddress, zeroAddress, type Address } from "viem";
 import { ADDR, IS_TESTNET } from "./chain";
+import ponsList from "../data/pons-tokens.4663.json";
 
 export type TokenKind = "native" | "wrapped" | "stablecoin" | "stock" | "vault-share" | "token";
 
@@ -10,7 +11,7 @@ export type Token = {
   decimals: number;
   kind: TokenKind;
   /** Where the listing fact comes from. */
-  source: "chain-config" | "stock-registry" | "discovered";
+  source: "chain-config" | "stock-registry" | "listed" | "pons" | "discovered";
 };
 
 export const NATIVE = zeroAddress;
@@ -41,6 +42,18 @@ const STOCKS: Record<string, string> = {
   GME: "0x1b0E319c6A659F002271B69dB8A7df2F911c153E",
 };
 
+/**
+ * Other tokens Netrona lists by hand, each checked before it goes in: verified source, plain ERC-20 (no transfer tax,
+ * no owner, not a proxy) and a pool with liquidity against ETH or USDG. Mainnet only.
+ * ORBIO, checked 2026-12-20: Sourcify exact_match as PonsV2LauncherToken (OpenZeppelin ERC20 + ERC20Burnable),
+ * empty EIP-1967 slot, 18 decimals; Uniswap V3 pools ORBIO/USDG 1% and ORBIO/WETH 0.3% hold liquidity (orbio.so).
+ */
+const LISTED: Array<{ symbol: string; name: string; address: string; decimals: number }> = [
+  { symbol: "ORBIO", name: "Orbio", address: "0xaa07a0e9209e16ac99708c3ec70159c6ef3128a3", decimals: 18 },
+  // Orbio Credit: plain ERC-20 behind an ERC1967 proxy (OrbioCreditV5, Sourcify exact_match), bought on Orbio's exchange
+  { symbol: "CREDIT", name: "Orbio Credit", address: "0xe33322da1380e61e5ae5dfb21e7f62924c73004c", decimals: 6 },
+];
+
 export const CORE_TOKENS: Token[] = [
   { address: NATIVE, symbol: "ETH", name: "Ether", decimals: 18, kind: "native", source: "chain-config" },
   { address: ADDR.WETH, symbol: "WETH", name: "Wrapped Ether", decimals: 18, kind: "wrapped", source: "chain-config" },
@@ -53,6 +66,23 @@ export const CORE_TOKENS: Token[] = [
     decimals: 18,
     kind: "stock" as const,
     source: "stock-registry" as const,
+  })),
+  ...(IS_TESTNET ? [] : LISTED).map((t) => ({
+    address: getAddress(t.address),
+    symbol: t.symbol,
+    name: t.name,
+    decimals: t.decimals,
+    kind: "token" as const,
+    source: "listed" as const,
+  })),
+  // Tokens launched through Pons that passed `pnpm --filter @netrona/indexer pons` (NTR and Orbio's traded agents)
+  ...(IS_TESTNET ? [] : (ponsList.tokens as Array<{ address: string; symbol: string; name: string; decimals: number }>)).map((t) => ({
+    address: getAddress(t.address),
+    symbol: t.symbol,
+    name: t.name,
+    decimals: t.decimals,
+    kind: "token" as const,
+    source: "pons" as const,
   })),
 ];
 

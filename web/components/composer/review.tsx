@@ -55,7 +55,7 @@ const PREVIEW_USER = "0x000000000000000000000000000000000000dEaD";
 const STALE_MS = 180_000;
 const ETH = "0x0000000000000000000000000000000000000000";
 
-const PROTOCOL: Record<string, string> = { "uniswap-v3": "Uniswap V3", "uniswap-v4": "Uniswap V4", "morpho-vaults": "Morpho Vaults", "morpho-blue": "Morpho Blue" };
+const PROTOCOL: Record<string, string> = { "uniswap-v3": "Uniswap V3", "uniswap-v4": "Uniswap V4", "morpho-vaults": "Morpho Vaults", "morpho-blue": "Morpho Blue", orbio: "Orbio" };
 const FEE = (f: unknown) => (typeof f === "number" || typeof f === "string" ? `${(Number(f) / 10_000).toFixed(Number(f) % 100 === 0 ? 2 : 3).replace(/0$/, "")}% pool` : undefined);
 
 /** A step in plain words: what it does and where, without pool addresses. The full description stays in Details. */
@@ -66,8 +66,11 @@ function stepTitle(l: Leg, data?: ComposerData): { title: string; where?: string
   const id = l.market?.id?.toLowerCase();
   const name = (id && data?.lending.find((m) => m.id.toLowerCase() === id)?.label) || l.market?.name;
   switch (l.edge.action) {
-    case "swap":
-      return { title: `Swap on ${proto}`, where: FEE(l.market?.params?.fee), protocol: proto };
+    case "swap": {
+      // a Pons pool's LP fee is 0; what it charges is the hook's fee and creator tax, read from the hook
+      const pons = l.edge.adapterId.startsWith("uniswap-v4-pons") ? l.protocolFee?.label.match(/[\d.]+%/)?.[0] : undefined;
+      return { title: `Swap on ${proto}`, where: l.edge.adapterId.startsWith("uniswap-v4-pons") ? `Pons pool${pons ? `, ${pons} fee` : ""}` : FEE(l.market?.params?.fee), protocol: proto };
+    }
     case "addLiquidity":
       return { title: `Add liquidity on ${proto}`, where: FEE(l.market?.params?.fee), protocol: proto };
     case "deposit":

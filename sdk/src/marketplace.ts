@@ -65,7 +65,7 @@ function protocolsOf(spec: WorkflowSpec, reg: Registry): string[] {
 export async function readListings(client: PublicClient, dep: Deployment, reg: Registry): Promise<{ listings: Listing[]; hidden: HiddenListing[] }> {
   if (!dep.registry) return { listings: [], hidden: [] };
   const latest = await client.getBlockNumber();
-  const from = BigInt(dep.registryBlock ?? 0);
+  const from = BigInt(dep.registryBlock ?? dep.startBlock ?? 0);
   const [pub, wd] = await Promise.all([
     scanLogs(client, { address: dep.registry, topic0: TOPIC.published, fromBlock: from, toBlock: latest }),
     scanLogs(client, { address: dep.registry, topic0: TOPIC.withdrawn, fromBlock: from, toBlock: latest }),
@@ -119,7 +119,7 @@ export function submitAdapterTx(dep: Deployment, adapter: Address, protocolId: s
 export async function readAdapters(client: PublicClient, dep: Deployment): Promise<ListedAdapter[]> {
   if (!dep.registry) return [];
   const latest = await client.getBlockNumber();
-  const logs = await scanLogs(client, { address: dep.registry, topic0: TOPIC.submitted, fromBlock: BigInt(dep.registryBlock ?? 0), toBlock: latest });
+  const logs = await scanLogs(client, { address: dep.registry, topic0: TOPIC.submitted, fromBlock: BigInt(dep.registryBlock ?? dep.startBlock ?? 0), toBlock: latest });
   const subs = logs.map((l) => {
     const ev = decodeEventLog({ abi: netronaRegistryAbi, eventName: "AdapterSubmitted", topics: l.topics as [Hex, ...Hex[]], data: l.data });
     return { address: getAddress(ev.args.adapter), submitter: getAddress(ev.args.submitter), protocolId: ev.args.protocolId, metadata: ev.args.metadata, block: Number(l.blockNumber) };

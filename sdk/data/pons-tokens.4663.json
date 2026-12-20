@@ -1,0 +1,93 @@
+{
+  "chainId": 4663,
+  "checkedAt": "2026-12-20T09:20:59.377Z",
+  "checkedBlock": 142510021,
+  "criteria": {
+    "hooks": {
+      "gen3": "0xB496109611aAFb4F4B3792fff19F7bc80e5D65Cc",
+      "v2": "0xE5e702641Ea86F4ae6cC3cDaeD2B886f976Be044"
+    },
+    "quote": "ORBIO, or any for the platform token",
+    "template": "PonsV2LauncherToken, ORBIO's code (0xAa07A0e9209e16aC99708C3EC70159c6eF3128A3)",
+    "minExitUsdForSelling0_1PctOfSupply": 5,
+    "maxTokens": 24
+  },
+  "rejected": {
+    "no working quote": 14,
+    "selling 0.1% returns under 5 USD": 32,
+    "quote is not ORBIO": 1
+  },
+  "tokens": [
+    {
+      "address": "0x50A35D87Ab0f24482eE0A09A9eC95896AAD9FD58",
+      "symbol": "NTR",
+      "name": "Netrona",
+      "decimals": 18,
+      "quote": "0x0000000000000000000000000000000000000000",
+      "hook": "gen3",
+      "poolId": "0xfaa74f33b991104072e120ee7fe0689be323f5afc0ebcd7316143fa8f08bb222",
+      "platform": true,
+      "exitUsd": 14.31
+    },
+    {
+      "address": "0x4E74eaA2D6006d0d5195A870037d0FBF0E33b928",
+      "symbol": "KIVO",
+      "name": "Kivo",
+      "decimals": 18,
+      "quote": "0xAa07A0e9209e16aC99708C3EC70159c6eF3128A3",
+      "hook": "v2",
+      "poolId": "0x4521281640af145d72e3976dae321ee86dea7c29349a0d31e1fa461cf32b6531",
+      "exitUsd": 41.35
+    },
+    {
+      "address": "0x109B383A42305Dc48855B9B791c202002c6B391f",
+      "symbol": "ORBANCY",
+      "name": "Orbancy",
+      "decimals": 18,
+      "quote": "0xAa07A0e9209e16aC99708C3EC70159c6eF3128A3",
+      "hook": "v2",
+      "poolId": "0xfae05f0de699abfb7541108b42be62bf10587d0732f7be1be260c28a9f235ce0",
+      "exitUsd": 22.01
+    },
+    {
+      "address": "0xaeaD3b6b04882B56a2DC9aBbf49Af407Fe1aD901",
+      "symbol": "MVA",
+      "name": "Minimum Viable Agent",
+      "decimals": 18,
+      "quote": "0xAa07A0e9209e16aC99708C3EC70159c6eF3128A3",
+      "hook": "v2",
+      "poolId": "0xba27572fe38c2c6bb3368976059d171b9e2d50ba9581be8cae75ed79e1975d26",
+      "exitUsd": 21.39
+    },
+    {
+      "address": "0x5E900B41ADabA86881A07c2e7F5F761e601F027C",
+      "symbol": "OCTIO",
+      "name": "Octio",
+      "decimals": 18,
+      "quote": "0xAa07A0e9209e16aC99708C3EC70159c6eF3128A3",
+      "hook": "v2",
+      "poolId": "0xcc8d3587609107048dafe499f9195130551a94ad620c65cae1742cdaf27adfea",
+      "exitUsd": 20.85
+    },
+    {
+      "address": "0xf733c4B7247d334060BE639117A0610ef5227423",
+      "symbol": "OCAT",
+      "name": "Orb Cat",
+      "decimals": 18,
+      "quote": "0xAa07A0e9209e16aC99708C3EC70159c6eF3128A3",
+      "hook": "v2",
+      "poolId": "0x52a3fee6bbf57fb5bf9a5625c6e5e8b7f8e9ddc6e4efae7e7c9beaf2fe1ced2c",
+      "exitUsd": 16.58
+    },
+    {
+      "address": "0x45593D952D9A83bA7f100Ec4f874f5905d854EEA",
+      "symbol": "YASHMODE",
+      "name": "YASHMODE",
+      "decimals": 18,
+      "quote": "0xAa07A0e9209e16aC99708C3EC70159c6eF3128A3",
+      "hook": "v2",
+      "poolId": "0xb6505b149e2a3a9bf72bbf185d7481ef6a83f7cc35cd3c34f52ab3c3914ea394",
+      "exitUsd": 7.11
+    }
+  ]
+}

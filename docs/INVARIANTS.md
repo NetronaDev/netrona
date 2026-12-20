@@ -57,3 +57,14 @@ These hold for every code path. Each one has a test; the test name is in bracket
 38. A zap swaps only the share the chosen range needs, on the same pool, with its own minimum; the mint spends the swap's minimum, not its quote, and carries minimum amounts (V3 `amount0Min`/`amount1Min`) or a minimum liquidity computed at the slippage bound (V4). Anything left over stays in the user's wallet.
 39. Approvals are exact: to the Position Manager (V3), or to Permit2 plus a Permit2 allowance for one spender with a 30 minute expiry (V4, Universal Router). A leftover allowance can only be spent by a call the owner signs, because both managers pull from `msg.sender` only.
 40. Collect, withdraw and close are built from a fresh read of the position, sent only by its owner, with minimum amounts from the user's slippage, and simulated from the owner before signing. Closing burns the NFT after taking everything.
+
+## Uniswap V4 hook adapter (Pons pools, atomic)
+41. One hook per adapter: `UniswapV4HookAdapter.hook` is set at deploy; a PoolKey with any other hooks address, or none, reverts `OtherHook`; the pool must hold the router's token in the asked direction (`WrongPool`). [`test_fork_refusesOtherHooksAndOutsiders`]
+42. The adapter settles what the PoolManager's delta asks, never more than the step's input (`Overcharged`); the hook's fee is part of that delta, so the router measures the output after it. Same callback and ETH rules as #36; the adapter ends with no balance. [`test_fork_ethToNtrAndBack`, `test_fork_usdgToOrbioAgentInOnePlan`, `test_fork_orbioAgentOnTheV2HookBothWays`]
+43. Step and final minimums hold through a hooked pool. [`test_fork_minimumStillHolds`]
+44. Until the owner allowlists an adapter, the planner's "auto" mode runs a route that needs it step by step (straight to the protocol, no Netrona contract); a workflow that asked for atomic gets the error instead. When "auto" has an atomic plan but a swap could also use an adapter the router does not run, it plans both and takes step by step only if every branch gets at least as much and one gets over 1% more, and says so in a warning.
+
+## Orbio CREDIT exchange adapter (atomic)
+45. One direction and one book: `OrbioExchangeAdapter` takes USDG in and gives CREDIT out on the exchange fixed at deploy, whose `usdg()` and `credit()` must match (`WrongTokens`); any other pair reverts. [`test_fork_refusesOtherTokensAndOutsiders`]
+46. The adapter approves exactly the step's USDG, clears the approval after `buy`, and sweeps every unspent USDG and all CREDIT to the router; it can never be charged more than the step's input (`Overcharged`). USDG the book cannot use returns to the user. [`test_fork_usdgToCredit`, `test_fork_ethToCreditInOnePlan`, `test_fork_budgetAboveTheBookIsRefunded`]
+47. Step and final minimums hold; a paused exchange reverts the whole plan and the user keeps the input. [`test_fork_minimumStillHolds`, `test_fork_pausedBookReverts`]

@@ -24,7 +24,7 @@ export type ComposerData = {
 export type Block = WorkflowStep["action"];
 
 export const BLOCKS: Array<{ action: Block; title: string; hint: string; group: "Execute" | "Automation" }> = [
-  { action: "swap", title: "Swap", hint: "Takes the better price of Uniswap V3 and V4", group: "Execute" },
+  { action: "swap", title: "Swap", hint: "Takes the best price across Uniswap V3, V4 and Orbio", group: "Execute" },
   { action: "deposit", title: "Deposit into vault", hint: "ERC-4626 vault, receive shares", group: "Execute" },
   { action: "withdraw", title: "Withdraw from vault", hint: "Turn vault shares back into the asset", group: "Execute" },
   { action: "supply", title: "Lend on Morpho", hint: "Lend a token in a Morpho Blue market", group: "Execute" },

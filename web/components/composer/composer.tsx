@@ -45,7 +45,7 @@ function stepSummary(s: WorkflowStep, data: ComposerData): string {
   }
 }
 
-const PROTOCOL_NAME: Record<string, string> = { "uniswap-v3": "Uniswap", "uniswap-v4": "Uniswap", "morpho-vaults": "Morpho Vaults", "morpho-blue": "Morpho Blue" };
+const PROTOCOL_NAME: Record<string, string> = { "uniswap-v3": "Uniswap", "uniswap-v4": "Uniswap", "morpho-vaults": "Morpho Vaults", "morpho-blue": "Morpho Blue", orbio: "Orbio" };
 
 /** What a step acts on, for its node: the protocol's logo, or for a best-route swap the token it ends in. */
 function stepMark(s: WorkflowStep, data: ComposerData): { protocol?: string; token?: { symbol: string; address: string } } {
@@ -463,7 +463,7 @@ function ComposerWorkspace({ data, params }: { data: ComposerData; params: Pick<
   const warnings = validation.issues.filter((i) => i.level === "warning");
   const stepCount = wf.branches.reduce((n, b) => n + b.steps.length, 0);
   const palette = BLOCKS.filter((b) => !(IS_TESTNET && (b.action === "swap" || b.action === "supply" || b.action === "borrow" || b.action === "repay" || b.action === "addLiquidity")) && (data.automation || b.group !== "Automation"));
-  const hintFor = (b: (typeof BLOCKS)[number]) => (data.v4 ? b.hint : b.hint.replace("Uniswap V3 and V4", "Uniswap V3").replace("Uniswap V3 or V4", "Uniswap V3"));
+  const hintFor = (b: (typeof BLOCKS)[number]) => (data.v4 ? b.hint : b.hint.replace("Uniswap V3, V4 and Orbio", "Uniswap V3 and Orbio").replace("Uniswap V3 or V4", "Uniswap V3"));
   const fileActions: MenuAction[] = [
     { label: "Save in this browser", hint: "Kept under its name on this device", run: save },
     { label: "Duplicate", run: duplicate },

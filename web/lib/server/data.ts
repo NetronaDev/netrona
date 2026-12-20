@@ -92,8 +92,9 @@ export function protocolGraph(registry: Registry): ProtocolGraph {
   // trial-named and tiny vaults are not offered as graph actions; they stay in the registry for validation
   const g = buildGraph({ ...registry, markets: registry.markets.filter((m) => !minorVault(m, registry.block)) });
   if (!flags.uniswapV4) {
-    const v4 = new Set(g.actions.filter((e) => e.adapterId === "uniswap-v4").map((e) => e.marketId));
-    g.actions = g.actions.filter((e) => e.adapterId !== "uniswap-v4");
+    // every V4 adapter, the Pons ones included
+    const v4 = new Set(g.actions.filter((e) => e.protocolId === "uniswap-v4").map((e) => e.marketId));
+    g.actions = g.actions.filter((e) => e.protocolId !== "uniswap-v4");
     for (const id of v4) g.unsupported.push({ marketId: id, protocolId: "uniswap-v4", reason: "No execution adapter yet (read only)" });
   }
   graphs.clear();

@@ -4,10 +4,12 @@ import { uniswapV3Adapter } from "./uniswapV3";
 import { erc4626Adapter } from "./erc4626";
 import { morphoBlueAdapter } from "./morphoBlue";
 import { uniswapV4Adapter } from "./uniswapV4";
+import { uniswapV4PonsAdapter, uniswapV4PonsV2Adapter } from "./uniswapV4Pons";
+import { orbioExchangeAdapter } from "./orbioExchange";
 
 export type { AdapterSpec, DirectParams, DirectTx, AdapterConstraints } from "./types";
-export { uniswapV3Adapter, uniswapV4Adapter, erc4626Adapter, morphoBlueAdapter };
-export { v4Blocker, V4_MAX_FEE } from "./uniswapV4";
+export { uniswapV3Adapter, uniswapV4Adapter, uniswapV4PonsAdapter, uniswapV4PonsV2Adapter, orbioExchangeAdapter, erc4626Adapter, morphoBlueAdapter };
+export { v4Blocker, V4_MAX_FEE, isPonsPool, ponsHookOf } from "./uniswapV4";
 export { marketParamsOf, morphoWithdrawSupplyTxs, morphoClosePositionTxs, type MarketParams, type WalletTx } from "./morphoBlue";
 
 /**
@@ -19,6 +21,10 @@ export type RegisteredAdapter = { spec: AdapterSpec; tier: AdapterTier; onchainK
 
 const REGISTRY: RegisteredAdapter[] = [
   { spec: uniswapV3Adapter, tier: "maintained", onchainKey: "uniswapV3Adapter" },
+  // before the plain V4 adapter: the first adapter that supports a market owns it
+  { spec: uniswapV4PonsAdapter, tier: "maintained", onchainKey: "uniswapV4PonsAdapter" },
+  { spec: uniswapV4PonsV2Adapter, tier: "maintained", onchainKey: "uniswapV4PonsV2Adapter" },
+  { spec: orbioExchangeAdapter, tier: "maintained", onchainKey: "orbioExchangeAdapter" },
   { spec: uniswapV4Adapter, tier: "maintained", onchainKey: "uniswapV4Adapter" },
   { spec: erc4626Adapter, tier: "maintained", onchainKey: "erc4626Adapter" },
   { spec: morphoBlueAdapter, tier: "maintained", onchainKey: "morphoBlueAdapter" },

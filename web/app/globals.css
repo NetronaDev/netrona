@@ -32,6 +32,7 @@
   --graph-vaults: #34d399;
   --graph-blue: #60a5fa;
   --graph-weth: #a78bfa;
+  --graph-orbio: #22d3ee;
   --graph-other: #8b93a7;
   --graph-glow: #ff6b2c2e;
   --graph-glow-strong: #ff6b2c80;
@@ -390,8 +391,12 @@ body {
 /* Line strength is set on each stroke, not as group opacity: a group with opacity below 1 is painted off screen first,
    and 40 of them redrawn on every pinch frame made phone browsers drop lines and nodes for a moment. */
 .gv-spoke path { transition: stroke-opacity 220ms var(--ease-out); }
-.gv-spoke[data-state="base"] path { stroke-opacity: 0.45; }
+.gv-spoke[data-state="base"] path { stroke-opacity: 0.62; }
 .gv-spoke[data-state="dim"] path { stroke-opacity: 0.08; }
+.gv-spoke .gv-hit { pointer-events: stroke; cursor: pointer; }
+.gv-stage .react-flow__edge { cursor: pointer; }
+/* live events: a small light running along its line */
+.gv-pulse { filter: drop-shadow(0 0 4px var(--ink-text)); }
 .gv-node { transition: opacity 220ms var(--ease-out); }
 .gv-node[data-dim] { opacity: 0.2; }
 .gv-orb {

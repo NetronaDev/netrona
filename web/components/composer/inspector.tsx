@@ -218,7 +218,7 @@ export function Inspector({
           <label className="mt-3 block text-[12px] text-text-3">
             Route through
             <select value={step.via} onChange={(e) => set({ via: e.target.value as "best" })} className={field}>
-              <option value="best">Best quote ({data.v4 ? "Uniswap V3 or V4" : "Uniswap V3"})</option>
+              <option value="best">Best quote ({data.v4 ? "Uniswap V3, V4 or Orbio" : "Uniswap V3 or Orbio"})</option>
               <option value="uniswap-v3">Uniswap V3 only</option>
               {data.v4 && <option value="uniswap-v4">Uniswap V4 only</option>}
             </select>
