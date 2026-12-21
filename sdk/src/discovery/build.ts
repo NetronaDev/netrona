@@ -1,6 +1,7 @@
 import { decodeAbiParameters, getAddress, keccak256, toHex, type Address, type Hex, type PublicClient } from "viem";
 import { ADDR, CHAIN_ID, hasContract } from "../chain";
-import { deltaFarmAbi, deltaVaultAbi, erc20Abi, erc4626Abi, morphoAbi, orbioExchangeAbi, uniV3PoolAbi, v4StateViewAbi } from "../abis";
+import { deltaFarmAbi, deltaVaultAbi, erc20Abi, erc4626Abi, morphoAbi, orbioExchangeAbi, priorsPoolAbi, uniV3PoolAbi, v4StateViewAbi } from "../abis";
+import { priorsMarket } from "../adapters/priors";
 import { deltaVaultName } from "../adapters/delta";
 import { CORE_TOKENS, coreToken, safeName, safeSymbol } from "../tokens";
 import type { DiscoveredContract, Market, Protocol, Registry } from "../types";
@@ -153,6 +154,13 @@ export async function scanMarkets(
     );
     markets.push(orbio!);
     log(`orbio: CREDIT exchange, ${Number(orbio!.state.creditAtoms ?? 0) / 1e6} CREDIT for sale`);
+  }
+
+  // ---------------------------------------------------------------- Priors credit pool (one known contract)
+  if (fromBlock === 0n && hasContract(ADDR.PRIORS_POOL)) {
+    const [priors] = await readMarketState(client, [priorsMarket({})], latest);
+    markets.push(priors!);
+    log(`priors: credit pool, ${Number(priors!.state.totalAssets ?? 0) / 1e6} USDG`);
   }
 
   // ---------------------------------------------------------------- Uniswap V3
@@ -367,6 +375,14 @@ export async function readMarketState(client: PublicClient, markets: Market[], b
         { address: m.address, abi: orbioExchangeAbi, functionName: "feeBps" },
         { address: m.address, abi: orbioExchangeAbi, functionName: "bestPrice" },
       );
+    } else if (m.kind === "priors-pool" && m.address) {
+      calls.push(
+        { address: m.address, abi: priorsPoolAbi, functionName: "totalAssets" },
+        { address: m.address, abi: priorsPoolAbi, functionName: "totalShares" },
+        { address: m.address, abi: priorsPoolAbi, functionName: "poolLiquidity" },
+        { address: m.address, abi: priorsPoolAbi, functionName: "seeded" },
+        { address: m.address, abi: priorsPoolAbi, functionName: "pausedUntil" },
+      );
     } else if (m.kind === "delta-vault" && m.address) {
       calls.push(
         { address: m.address, abi: deltaVaultAbi, functionName: "totalSupply" },
@@ -410,6 +426,14 @@ export async function readMarketState(client: PublicClient, markets: Market[], b
           ...(paused !== undefined ? { farmPaused: String(paused) } : {}),
         },
       };
+    }
+    if (m.kind === "priors-pool") {
+      const ta = g(0) as bigint | undefined;
+      const ts = g(1) as bigint | undefined;
+      const liq = g(2) as bigint | undefined;
+      const seeded = g(3) as boolean | undefined;
+      if (ta === undefined || ts === undefined || liq === undefined || seeded === undefined) return { ...m, state: {} };
+      return { ...m, state: { totalAssets: String(ta), totalShares: String(ts), poolLiquidity: String(liq), seeded: String(seeded), pausedUntil: String(g(4) ?? "0") } };
     }
     if (m.kind === "morpho-market") {
       const s = g(0) as readonly bigint[] | undefined;
@@ -546,6 +570,26 @@ export function protocols(markets: Market[], stats: Record<string, number>): Pro
         source: "netrona-curated",
       },
     },
+    ...(hasContract(ADDR.PRIORS_POOL)
+      ? [
+          {
+            id: "priors",
+            name: "Priors",
+            category: "lending" as const,
+            integration: "supported" as const,
+            adapterIds: ["priors"],
+            actions: ["deposit" as const],
+            contracts: [{ address: ADDR.PRIORS_POOL, role: "CreditPoolV2" }],
+            indexed: { markets: n("priors"), notes: ["One credit pool: lenders deposit USDG, the pool lends it to ERC-8004 AI agents whose lines a sponsor backs in full."] },
+            metadata: {
+              description: "Credit for AI agents. Lenders deposit USDG for pool shares; every loan is backed 1:1 by a sponsor's staked shares, so a default is paid from the sponsor's stake. Shares stay in the lender's name and are withdrawn from Positions.",
+              website: "https://priors.trade",
+              docs: "https://github.com/priors-agents/priors",
+              source: "netrona-curated" as const,
+            },
+          },
+        ]
+      : []),
     {
       id: "weth",
       name: "Wrapped Ether",

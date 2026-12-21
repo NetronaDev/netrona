@@ -79,6 +79,8 @@ const MAINNET_ADDR = {
   ORBIO_CREDIT: getAddress("0xe33322da1380e61e5ae5dfb21e7f62924c73004c"),
   /** Delta (deltaliquidity.app) VaultFactory: stake vaults, one full-range Uniswap V3 position each; no verified source, not a proxy (read from bytecode and simulation, 2026-12-20) */
   DELTA_VAULT_FACTORY: getAddress("0x68EDc4948F60D21c4a7Dcbb8Ed4500cE6D0b153c"),
+  /** Priors (priors.trade) CreditPoolV2: lenders deposit USDG for shares that cannot be transferred (Sourcify exact_match, not a proxy, checked 2026-12-21) */
+  PRIORS_POOL: getAddress("0x281210097f0de7A8FB6F87310AF0f089c9C8DE21"),
 } as const satisfies Record<string, Address>;
 
 /**

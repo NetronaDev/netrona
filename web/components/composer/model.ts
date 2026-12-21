@@ -12,8 +12,9 @@ export type ComposerData = {
   /** Short share links (`?s=`) are on: the site has a store for them. */
   shortShare?: boolean;
   tokens: Array<{ address: string; symbol: string; decimals: number; kind: string }>;
-  /** ERC-4626 vaults, then Delta stake vaults (`delta`: takes either token, ends staked, withdrawn from Positions) */
-  vaults: Array<{ address: string; label: string; asset: string; assetSymbol: string; totalAssets: string; decimals: number; minor?: boolean; delta?: { tokens: [string, string] } }>;
+  /** ERC-4626 vaults, then Delta stake vaults (`delta`: takes either token, ends staked, withdrawn from Positions),
+   * then the Priors credit pool (`priors`: takes USDG, ends as shares lent in the user's name, withdrawn from Positions) */
+  vaults: Array<{ address: string; label: string; asset: string; assetSymbol: string; totalAssets: string; decimals: number; minor?: boolean; delta?: { tokens: [string, string] }; priors?: true }>;
   lending: Array<{ id: string; label: string; loanToken: string; loanSymbol: string; supplied: string; collateralToken: string; collateralSymbol: string; available: string; lltv: string }>;
   /** Uniswap V3 and V4 pools a liquidity step can enter (funded; V4 hook-free with an LP fee up to 1%) */
   /** Uniswap V4 swaps and liquidity are on */
@@ -40,6 +41,8 @@ export const BLOCKS: Array<{ action: Block; title: string; hint: string; group: 
 export const newId = () => Math.random().toString(36).slice(2, 9);
 
 const lc = (a: string) => a.toLowerCase();
+/** A deposit that ends the branch as a position the user takes back from Positions (Delta stake, Priors loan). */
+export const endsHere = (v: { delta?: unknown; priors?: true } | undefined) => !!(v?.delta || v?.priors);
 
 /** Token held after each step of a branch (what the next block receives). "position" after a lending supply. */
 export function tokensAlong(wf: WorkflowSpec, bi: number, data: ComposerData): Array<string> {
@@ -49,7 +52,7 @@ export function tokensAlong(wf: WorkflowSpec, bi: number, data: ComposerData): A
     out.push(cur);
     if (cur === "position") continue;
     if (s.action === "swap") cur = s.tokenOut;
-    else if (s.action === "deposit") cur = data.vaults.find((v) => lc(v.address) === lc(s.vault))?.delta ? "position" : s.vault;
+    else if (s.action === "deposit") cur = endsHere(data.vaults.find((v) => lc(v.address) === lc(s.vault))) ? "position" : s.vault;
     else if (s.action === "withdraw") cur = data.vaults.find((v) => lc(v.address) === lc(s.vault))?.asset ?? cur;
     else if (s.action === "supply" || s.action === "repay" || s.action === "addLiquidity") cur = "position";
     else if (s.action === "borrow") cur = data.lending.find((m) => lc(m.id) === lc(s.market))?.loanToken ?? cur;
@@ -81,13 +84,13 @@ export function defaultStep(action: Block, receiving: string, data: ComposerData
       return { id, action, tokenOut: target as Address, via: "best" };
     }
     case "deposit": {
-      const v = data.vaults.find((x) => !x.delta && lc(x.asset) === r) ?? data.vaults.find((x) => x.delta?.tokens.some((t) => lc(t) === r)) ?? data.vaults[0]!;
+      const v = data.vaults.find((x) => !endsHere(x) && lc(x.asset) === r) ?? data.vaults.find((x) => x.delta?.tokens.some((t) => lc(t) === r)) ?? data.vaults.find((x) => x.priors && lc(x.asset) === r) ?? data.vaults[0]!;
       return { id, action, vault: v.address as Address };
     }
     case "withdraw": {
       // the vault whose shares this step receives, else one the wallet holds shares of
       // Delta shares are staked, so they come back through Positions rather than a withdraw step
-      const plain = data.vaults.filter((x) => !x.delta);
+      const plain = data.vaults.filter((x) => !endsHere(x));
       const v = plain.find((x) => lc(x.address) === lc(receiving)) ?? plain.find((x) => held.vaults.some((h) => lc(h) === lc(x.address))) ?? plain[0]!;
       return { id, action, vault: v.address as Address };
     }

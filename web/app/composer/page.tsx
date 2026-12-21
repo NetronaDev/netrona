@@ -33,6 +33,8 @@ async function composerData(): Promise<ComposerData> {
   const deltaVaults = registry.markets
     .filter((m) => m.kind === "delta-vault" && !noLiquidity(m) && m.address)
     .sort((a, b) => (big(b.state.totalLiquidity) > big(a.state.totalLiquidity) ? 1 : -1));
+  // Priors credit pool: a USDG deposit ends as pool shares lent in the user's name (withdrawn from Positions)
+  const priorsPools = registry.markets.filter((m) => m.kind === "priors-pool" && !noLiquidity(m) && m.address);
   const lending = registry.markets
     .filter((m) => m.kind === "morpho-market" && !noLiquidity(m))
     .sort((a, b) => (big(b.state.totalSupplyAssets) > big(a.state.totalSupplyAssets) ? 1 : -1));
@@ -61,6 +63,15 @@ async function composerData(): Promise<ComposerData> {
         minor: big(m.state.totalLiquidity) < 10n ** 15n,
         delta: { tokens: [m.tokens[0]!, m.tokens[1]!] as [string, string] },
       })),
+      ...priorsPools.map((m) => ({
+        address: m.address!,
+        label: m.name ?? marketLabel(registry, m),
+        asset: m.tokens[0]!,
+        assetSymbol: tokenLabel(registry, m.tokens[0]!),
+        totalAssets: m.state.totalAssets ?? "0",
+        decimals: 6,
+        priors: true as const,
+      })),
     ],
     lending: lending.map((m) => ({
       id: m.id,
@@ -81,7 +92,7 @@ async function composerData(): Promise<ComposerData> {
       tokens: [m.tokens[0]!, m.tokens[1]!] as [string, string],
       fee: Number(m.params.fee),
     })),
-    markets: [...vaults, ...deltaVaults, ...lending, ...pools].map(slim),
+    markets: [...vaults, ...deltaVaults, ...priorsPools, ...lending, ...pools].map(slim),
   };
 }
 

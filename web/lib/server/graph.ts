@@ -79,7 +79,7 @@ export function compactGraph(registry: Registry): Full {
     positions: [...positions].map((id) => {
       const pid = id.slice(4);
       const p = registry.protocols.find((x) => x.id === pid);
-      const label = pid === "morpho-blue" ? "Lending positions" : pid.startsWith("uniswap") ? "Liquidity positions" : pid === "delta" ? "Staked vault shares" : "Vault shares";
+      const label = pid === "morpho-blue" ? "Lending positions" : pid.startsWith("uniswap") ? "Liquidity positions" : pid === "delta" ? "Staked vault shares" : pid === "priors" ? "Pool shares, lent" : "Vault shares";
       return { id, protocolId: pid, label, protocolName: p?.name ?? pid };
     }),
     protocols: registry.protocols.map((p) => ({ id: p.id, name: p.name, integration: p.integration })),
@@ -202,6 +202,16 @@ export function pairDetail(registry: Registry, a: string, b: string): PairMarket
       facts.push({ label: "Rewards", value: `Pool fees in WETH to staked shares${cut > 0 ? `, ${cut / 100}% to Delta` : ""}` });
       const p = sp > 0n ? priceFromSqrt(sp, decOf(t0), decOf(t1)) : 0;
       weight = Number(amount0) / 10 ** decOf(t0) + (p ? Number(amount1) / 10 ** decOf(t1) / p : 0);
+      if (m.address) link = explorerAddress(m.address);
+    } else if (m.kind === "priors-pool") {
+      const usdg = m.tokens[0] ?? "";
+      const total = BigInt(m.state.totalAssets ?? "0");
+      const idle = BigInt(m.state.poolLiquidity ?? "0");
+      const shares = BigInt(m.state.totalShares ?? "0");
+      facts.push({ label: "In the pool", value: `${units(total, decOf(usdg))} ${symOf(registry, usdg)}, ${units(total - idle, decOf(usdg))} lent to agents` });
+      if (shares > 0n) facts.push({ label: "One share pays", value: `${Number((total * 10_000n) / shares) / 10_000} ${symOf(registry, usdg)}` });
+      facts.push({ label: "Exit", value: "From the USDG the pool holds; 0.5% within 7 days of a deposit" });
+      weight = Number(total) / 10 ** decOf(usdg);
       if (m.address) link = explorerAddress(m.address);
     } else if (m.kind === "erc4626-vault") {
       const asset = m.tokens[0] ?? "";

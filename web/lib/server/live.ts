@@ -1,5 +1,5 @@
 import "server-only";
-import { ADDR, deltaFullRangeAmounts, deltaVaultAbi, erc20Abi, erc4626Abi, morphoAbi, orbioExchangeAbi, uniV3PoolAbi, type Market } from "@netrona/sdk";
+import { ADDR, deltaFullRangeAmounts, deltaVaultAbi, erc20Abi, erc4626Abi, morphoAbi, orbioExchangeAbi, priorsPoolAbi, uniV3PoolAbi, type Market } from "@netrona/sdk";
 import { rpc } from "./rpc";
 import { getRegistry, shared } from "./data";
 
@@ -32,6 +32,11 @@ export async function liveState(markets: Market[]): Promise<LiveState> {
       } else if (m.kind === "orbio-exchange") {
         calls.push({ address: m.address, abi: orbioExchangeAbi, functionName: "depth" });
         map.push({ id: m.id, field: "depth" });
+      } else if (m.kind === "priors-pool") {
+        calls.push({ address: m.address, abi: priorsPoolAbi, functionName: "totalAssets" });
+        map.push({ id: m.id, field: "totalAssets" });
+        calls.push({ address: m.address, abi: priorsPoolAbi, functionName: "poolLiquidity" });
+        map.push({ id: m.id, field: "poolLiquidity" });
       } else if (m.kind === "delta-vault" && typeof m.params.pool === "string") {
         // a full-range position: what the vault holds follows from its liquidity and the pool price
         calls.push({ address: m.address, abi: deltaVaultAbi, functionName: "totalLiquidity" });

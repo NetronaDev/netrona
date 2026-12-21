@@ -6,13 +6,15 @@ import type { Registry } from "./types";
 import { marketLabel } from "./graph";
 import { marketParamsOf, type MarketParams } from "./adapters/morphoBlue";
 import { readDeltaStakes, type DeltaStake } from "./adapters/deltaStakes";
+import { readPriorsLend, type PriorsLend } from "./adapters/priorsPositions";
 
 export type Position =
   | { kind: "wallet"; protocolId: "wallet"; token: Address; symbol: string; decimals: number; amount: bigint }
   | { kind: "vault"; protocolId: string; marketId: string; name: string; shares: bigint; shareDecimals: number; asset: Address; assets: bigint }
   | { kind: "lending-supply"; protocolId: "morpho-blue"; marketId: string; name: string; loanToken: Address; supplyShares: bigint; assets: bigint; params: MarketParams }
   | { kind: "lending-borrow"; protocolId: "morpho-blue"; marketId: string; name: string; loanToken: Address; borrowShares: bigint; debt: bigint; collateral: bigint; collateralToken: Address; params: MarketParams }
-  | ({ kind: "delta-stake"; protocolId: "delta" } & DeltaStake);
+  | ({ kind: "delta-stake"; protocolId: "delta" } & DeltaStake)
+  | ({ kind: "priors-lend"; protocolId: "priors" } & PriorsLend);
 
 export type PositionReport = {
   user: Address;
@@ -36,9 +38,14 @@ export async function readPositions(client: PublicClient, reg: Registry, user: A
   const morpho = reg.markets.filter((m) => m.kind === "morpho-market");
 
   const deltaVaults = reg.markets.filter((m) => m.kind === "delta-vault").length;
-  const [eth, delta, ...rest] = await Promise.all([
+  const hasPriors = reg.markets.some((m) => m.kind === "priors-pool");
+  const [eth, delta, priors, ...rest] = await Promise.all([
     client.getBalance({ address: user, blockNumber: block }),
     readDeltaStakes(client, reg, user, block).catch(() => ({ stakes: [] as DeltaStake[], failedReads: deltaVaults })),
+    readPriorsLend(client, reg, user, block).then(
+      (p) => ({ p, failed: 0 }),
+      () => ({ p: null as PriorsLend | null, failed: hasPriors ? 1 : 0 }),
+    ),
     client.multicall({
       blockNumber: block,
       allowFailure: true,
@@ -63,7 +70,7 @@ export async function readPositions(client: PublicClient, reg: Registry, user: A
       if ((again[k] as { status: string }).status === "success") r[i] = again[k] as { status: string; result?: unknown };
     });
   }
-  const failedReads = r.filter((x) => x.status !== "success").length + delta.failedReads;
+  const failedReads = r.filter((x) => x.status !== "success").length + delta.failedReads + priors.failed;
   const positions: Position[] = [];
   if (eth > 0n) positions.push({ kind: "wallet", protocolId: "wallet", token: zeroAddress as Address, symbol: "ETH", decimals: 18, amount: eth });
   tokens.forEach((t, i) => {
@@ -120,6 +127,7 @@ export async function readPositions(client: PublicClient, reg: Registry, user: A
   }
 
   for (const s of delta.stakes) positions.push({ kind: "delta-stake", protocolId: "delta", ...s });
+  if (priors.p) positions.push({ kind: "priors-lend", protocolId: "priors", ...priors.p });
 
   return {
     user,
@@ -127,7 +135,7 @@ export async function readPositions(client: PublicClient, reg: Registry, user: A
     positions,
     coverage: IS_TESTNET
       ? ["ETH and listed tokens", `${vaults.length} ERC-4626 vault${vaults.length === 1 ? "" : "s"}`]
-      : ["ETH and listed tokens", `${vaults.length} Morpho vaults`, `${morpho.length} Morpho Blue markets (supply, debt, collateral)`, ...(deltaVaults ? [`${deltaVaults} Delta vaults (staked and unstaked shares, reward owed)`] : [])],
+      : ["ETH and listed tokens", `${vaults.length} Morpho vaults`, `${morpho.length} Morpho Blue markets (supply, debt, collateral)`, ...(deltaVaults ? [`${deltaVaults} Delta vaults (staked and unstaked shares, reward owed)`] : []), ...(hasPriors ? ["Priors credit pool (shares lent, early exit fee)"] : [])],
     notCovered: [],
     failedReads,
   };

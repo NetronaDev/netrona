@@ -7,9 +7,12 @@ import { uniswapV4Adapter } from "./uniswapV4";
 import { uniswapV4PonsAdapter, uniswapV4PonsV2Adapter } from "./uniswapV4Pons";
 import { orbioExchangeAdapter } from "./orbioExchange";
 import { deltaAdapter } from "./delta";
+import { priorsAdapter } from "./priors";
 
 export type { AdapterSpec, DirectParams, DirectTx, AdapterConstraints, RouterLeg } from "./types";
-export { uniswapV3Adapter, uniswapV4Adapter, uniswapV4PonsAdapter, uniswapV4PonsV2Adapter, orbioExchangeAdapter, erc4626Adapter, morphoBlueAdapter, deltaAdapter };
+export { uniswapV3Adapter, uniswapV4Adapter, uniswapV4PonsAdapter, uniswapV4PonsV2Adapter, orbioExchangeAdapter, erc4626Adapter, morphoBlueAdapter, deltaAdapter, priorsAdapter };
+export { PRIORS_EARLY_EXIT_BPS, PRIORS_MIN_HOLD, PRIORS_NAME, priorsMarket } from "./priors";
+export { readPriorsLend, priorsWithdrawTxs, type PriorsLend } from "./priorsPositions";
 export { deltaFullRangeAmounts, deltaLiquidityFor, deltaRatioAmounts, deltaSharesFor, deltaSwapAmount, deltaVaultName } from "./delta";
 export { deltaClaimTxs, deltaExitTxs, readDeltaStakes, type DeltaStake } from "./deltaStakes";
 export { v4Blocker, V4_MAX_FEE, isPonsPool, ponsHookOf } from "./uniswapV4";
@@ -33,6 +36,8 @@ const REGISTRY: RegisteredAdapter[] = [
   { spec: morphoBlueAdapter, tier: "maintained", onchainKey: "morphoBlueAdapter" },
   // fork tests pass (contracts/test/ForkDelta.t.sol); Delta publishes no source, so it is not "maintained"
   { spec: deltaAdapter, tier: "tested", onchainKey: "deltaVaultAdapter" },
+  // fork tests pass (contracts/test/ForkPriors.t.sol) against the verified CreditPoolV2
+  { spec: priorsAdapter, tier: "tested", onchainKey: "priorsPoolAdapter" },
 ];
 
 export const adapters = (): RegisteredAdapter[] => REGISTRY;

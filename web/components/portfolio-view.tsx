@@ -57,6 +57,18 @@ type Pos =
       collateralToken: string;
     }
   | {
+      kind: "priors-lend";
+      protocolId: "priors";
+      marketId: string;
+      name: string;
+      shares: string;
+      assets: string;
+      payout: string;
+      exitFee: string;
+      feeFreeAt: number;
+      poolLiquidity: string;
+    }
+  | {
       kind: "delta-stake";
       protocolId: "delta";
       marketId: string;
@@ -105,9 +117,15 @@ const GROUP: Record<
     icon: "Delta",
     href: "/explorer/delta",
   },
+  priors: {
+    name: "Priors credit pool",
+    icon: "Priors",
+    href: "/explorer/priors",
+    next: ["/composer?protocol=priors", "Lend more"],
+  },
   "test-vaults": { name: "Netrona test vaults", icon: "Test Vaults" },
 };
-const ORDER = ["wallet", "morpho-vaults", "morpho-blue", "delta", "test-vaults"];
+const ORDER = ["wallet", "morpho-vaults", "morpho-blue", "delta", "priors", "test-vaults"];
 
 /** What a lookup shows, so the empty page explains itself before anyone connects. */
 const WHAT = [
@@ -119,7 +137,7 @@ const WHAT = [
     t: "Vaults and lending",
     d: IS_TESTNET
       ? "Vault shares and the assets they are worth now."
-      : "Shares in Morpho and Delta vaults, and Morpho Blue deposits, loans and collateral.",
+      : "Shares in Morpho and Delta vaults, USDG lent in the Priors pool, and Morpho Blue deposits, loans and collateral.",
   },
   ...(IS_TESTNET
     ? []
@@ -156,7 +174,7 @@ export function PortfolioView({
   const owner = !!account && !!rep && account.toLowerCase() === rep.user.toLowerCase();
 
   /** Morpho Blue and Delta: prepared and simulated on the server from a fresh read, then sent from the wallet. */
-  const prepared = async (path: "lending" | "delta", marketId: string, kind: string, title: string) => {
+  const prepared = async (path: "lending" | "delta" | "priors", marketId: string, kind: string, title: string) => {
     setBusy(`${marketId}:${kind}`);
     setAction({ title });
     runner.reset();
@@ -177,7 +195,7 @@ export function PortfolioView({
       setBusy(null);
     }
   };
-  const lendButton = (marketId: string, kind: "withdraw" | "close" | "claim", label: string, title: string, path: "lending" | "delta" = "lending") =>
+  const lendButton = (marketId: string, kind: "withdraw" | "close" | "claim", label: string, title: string, path: "lending" | "delta" | "priors" = "lending") =>
     owner && !viewingOther ? (
       <button
         onClick={() => prepared(path, marketId, kind, title)}
@@ -562,6 +580,28 @@ export function PortfolioView({
                                   )}{" "}
                                   {tok(p.collateralToken)?.symbol}
                                 </span>
+                              </span>
+                            </>
+                          )}
+                          {p.kind === "priors-lend" && (
+                            <>
+                              <span className="min-w-0">
+                                <span className="block truncate font-medium">{p.name}</span>
+                                <span className="num block text-[12px] text-text-3">
+                                  {amount(p.shares, 6)} shares, lent in your name
+                                  {BigInt(p.exitFee) > 0n && p.feeFreeAt > 0 && `; 0.5% exit fee until ${new Date(p.feeFreeAt * 1000).toLocaleDateString("en-US", { month: "short", day: "numeric" })}`}
+                                </span>
+                                {BigInt(p.payout) > BigInt(p.poolLiquidity) && (
+                                  <span className="block text-[12px] text-text-3">The pool&apos;s USDG is lent out right now; a full withdraw waits for repayments.</span>
+                                )}
+                                <span className="flex flex-wrap gap-2">
+                                  {BigInt(p.payout) <= BigInt(p.poolLiquidity) &&
+                                    lendButton(p.marketId, "withdraw", "Withdraw all", `Withdraw from the ${p.name}`, "priors")}
+                                </span>
+                              </span>
+                              <span className="num shrink-0 text-right">
+                                <span className="block">{amount(p.assets, 6)} USDG</span>
+                                {BigInt(p.exitFee) > 0n && <span className="block text-[12px] text-text-3">{amount(p.payout, 6)} after the exit fee</span>}
                               </span>
                             </>
                           )}

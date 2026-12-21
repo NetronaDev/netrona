@@ -484,11 +484,14 @@ export function describePlan(reg: Registry, p: ExecutionPlan): string[] {
     b.legs.forEach((l) => lines.push(`· ${l.description}: ${fmt(reg, l.edge.tokenIn, l.amountIn)} → ${l.edge.tokenOut === zeroAddress ? "position" : fmt(reg, l.edge.tokenOut, l.expectedOut)}`));
     const last = b.legs.at(-1)!;
     const delta = b.terminal && last.market.kind === "delta-vault";
+    const priors = b.terminal && last.market.kind === "priors-pool";
     lines.push(
       !b.terminal
         ? `· At least ${fmt(reg, b.finalToken, b.minFinal)}`
         : delta
           ? `· Ends as about ${trim(formatUnits(b.expectedFinal, 18))} shares of ${marketLabel(reg, last.market)}, staked in its farm for you`
+          : priors
+            ? `· Ends as about ${trim(formatUnits(b.expectedFinal, 6))} shares of the ${marketLabel(reg, last.market)}, lent in your name`
           : `· Ends as a lending position worth ${fmt(reg, last.edge.tokenIn, b.expectedFinal)}`,
     );
   });

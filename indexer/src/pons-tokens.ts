@@ -1,17 +1,19 @@
 /**
  * Pons token list. Writes sdk/data/pons-tokens.<chainId>.json: tokens launched through Pons that Netrona lists, so
- * their pools on the Pons gen3 hook are indexed and can be swapped (NTR, and Orbio's agent tokens paired with ORBIO).
+ * their pools on the Pons hooks are indexed and can be swapped (NTR, Orbio's agent tokens paired with ORBIO, and the
+ * tokens of projects Netrona works with, listed by name in PARTNERS).
  *
  * A token is listed when all of these hold:
  *   1. Its pool is on a Pons hook Netrona checked (gen3 ADDR.PONS_HOOK or v2 ADDR.PONS_V2_HOOK) and registered there
  *      (`launches(poolId).registered`), with the token as the pool's memecoin.
- *   2. It is the platform token (project.config.json `platformTokenCA`), or its quote token is ORBIO.
+ *   2. It is the platform token (project.config.json `platformTokenCA`) or a PARTNERS token (any quote ETH, USDG or
+ *      ORBIO), or its quote token is ORBIO.
  *   3. Its runtime code is the PonsV2LauncherToken template (ORBIO's code, Sourcify exact_match), byte for byte except
  *      the constructor-set addresses and the compiler metadata: a plain ERC-20 with burn, no owner, no tax.
  *   4. 18 decimals, a plain symbol that reads like no link and copies no listed token or stock ticker.
  *   5. Selling 0.1% of its supply into the pool returns at least MIN_EXIT_USD (V4Quoter, priced through Uniswap V3
  *      against USDG). The platform token only needs a working quote.
- * At most MAX_TOKENS, largest exit first.
+ * At most MAX_TOKENS, platform token first, then partners, then largest exit.
  *
  *   RPC_URLS=http://127.0.0.1:8546 pnpm --filter @netrona/indexer pons
  */
@@ -28,6 +30,15 @@ const MIN_EXIT_USD = Number(process.env.PONS_MIN_EXIT_USD ?? 5);
 const MAX_TOKENS = Number(process.env.PONS_MAX_TOKENS ?? 24);
 
 const ORBIO = getAddress("0xaa07a0e9209e16ac99708c3ec70159c6ef3128a3");
+/**
+ * Tokens of projects Netrona works with. Each still passes checks 1 and 3 to 5.
+ * PRIORS: Priors (priors.trade), launched on the Pons v2 hook against USDG.
+ * RAETO: Raeto (raeto.cc), launched on the Pons v2 hook against ETH.
+ */
+const PARTNERS: Record<string, string> = {
+  [getAddress("0xeDBf91223639800BCd5756815CAf908Df3b890bE")]: "Priors",
+  [getAddress("0x72bE1277E198D0C476869253Cb4E62807e14533c")]: "Raeto",
+};
 /** Uniswap V3 pools used to price a quote token in USDG: ORBIO/USDG 1% and WETH/USDG 0.05%. */
 const USD_POOL: Record<string, Address> = {
   [ORBIO.toLowerCase()]: getAddress("0x75Ee717303F5212CC1bE3C52ea21f7128954902e"),
@@ -82,7 +93,8 @@ async function main() {
   const platform = config.platformTokenCA?.[String(CHAIN_ID)] ? getAddress(config.platformTokenCA[String(CHAIN_ID)]!) : null;
   const template = await client.getCode({ address: ORBIO });
   if (!template) throw new Error("ORBIO code missing");
-  const taken = new Set(["ETH", "WETH", ...CORE_TOKENS.map((t) => t.symbol.toUpperCase())]);
+  // the Pons tokens of the last run are in CORE_TOKENS too; a token must not be refused for copying itself
+  const taken = new Set(["ETH", "WETH", ...CORE_TOKENS.filter((t) => t.source !== "pons").map((t) => t.symbol.toUpperCase())]);
   const ethUsd = await (async () => {
     const pool = getAddress("0x52e65B17fB6E5BA00Ed806f37Afcd2DaA50271Ca");
     USD_POOL[ADDR.WETH.toLowerCase()] = pool;
@@ -90,10 +102,11 @@ async function main() {
     return usdPerToken(ADDR.WETH, 18);
   })();
   const orbioUsd = await usdPerToken(ORBIO, 18);
-  const usdOf: Record<string, number> = { [ORBIO.toLowerCase()]: orbioUsd, [ADDR.WETH.toLowerCase()]: ethUsd, "0x0000000000000000000000000000000000000000": ethUsd };
+  const usdOf: Record<string, number> = { [ORBIO.toLowerCase()]: orbioUsd, [ADDR.WETH.toLowerCase()]: ethUsd, "0x0000000000000000000000000000000000000000": ethUsd, [ADDR.USDG.toLowerCase()]: 1 };
 
   const logs = [...(await initLogs([null, pad(ORBIO)])), ...(await initLogs([null, null, pad(ORBIO)]))];
   if (platform) logs.push(...(await initLogs([null, pad(platform)])), ...(await initLogs([null, null, pad(platform)])));
+  for (const p of Object.keys(PARTNERS)) logs.push(...(await initLogs([null, pad(p)])), ...(await initLogs([null, null, pad(p)])));
   const seen = new Set<string>();
   const rows: Array<Record<string, unknown> & { exitUsd: number }> = [];
   const rejected: Record<string, number> = {};
@@ -116,7 +129,9 @@ async function main() {
     if (!registered) { reject("not registered with the hook"); continue; }
     const token = getAddress(memecoin);
     const isPlatform = !!platform && token === platform;
-    if (!isPlatform && quoteToken.toLowerCase() !== ORBIO.toLowerCase()) { reject("quote is not ORBIO"); continue; }
+    const partner = PARTNERS[token];
+    if (partner && !(quoteToken.toLowerCase() in usdOf)) { reject("partner quote is not ETH, USDG or ORBIO"); continue; }
+    if (!isPlatform && !partner && quoteToken.toLowerCase() !== ORBIO.toLowerCase()) { reject("quote is not ORBIO"); continue; }
     const code = await client.getCode({ address: token });
     if (!code || !sameTemplate(code, template)) { reject("code is not the Pons token template"); continue; }
     const [symbol, name, decimals, supply] = await Promise.all(["symbol", "name", "decimals", "totalSupply"].map((fn) => client.readContract({ address: token, abi: erc20, functionName: fn as any }))) as [string, string, number, bigint];
@@ -129,23 +144,24 @@ async function main() {
       const sell = supply / 1000n;
       const zeroForOne = memecoinIsCurrency0;
       const { result } = await client.simulateContract({ address: ADDR.UNI_V4_QUOTER, abi: v4QuoterAbi, functionName: "quoteExactInputSingle", args: [{ poolKey: { currency0: c0, currency1: c1, fee: Number(fee), tickSpacing: Number(tickSpacing), hooks }, zeroForOne, exactAmount: sell, hookData: "0x" }] });
-      exitUsd = (Number(result[0]) / 1e18) * (usdOf[quoteToken.toLowerCase()] ?? 0);
+      const quoteDecimals = quoteToken.toLowerCase() === ADDR.USDG.toLowerCase() ? 6 : 18;
+      exitUsd = (Number(result[0]) / 10 ** quoteDecimals) * (usdOf[quoteToken.toLowerCase()] ?? 0);
     } catch {
       reject("no working quote");
       continue;
     }
     if (!isPlatform && exitUsd < MIN_EXIT_USD) { reject(`selling 0.1% returns under ${MIN_EXIT_USD} USD`); continue; }
-    rows.push({ address: token, symbol, name: name.slice(0, 48), decimals: 18, quote: getAddress(quoteToken), hook: gen, poolId: id, platform: isPlatform || undefined, exitUsd: Math.round(exitUsd * 100) / 100 });
+    rows.push({ address: token, symbol, name: name.slice(0, 48), decimals: 18, quote: getAddress(quoteToken), hook: gen, poolId: id, platform: isPlatform || undefined, partner, exitUsd: Math.round(exitUsd * 100) / 100 });
     if (rows.length % 5 === 0) console.log(`${rows.length} tokens so far`);
   }
-  rows.sort((a, b) => (b.platform ? 1 : 0) - (a.platform ? 1 : 0) || b.exitUsd - a.exitUsd);
+  rows.sort((a, b) => (b.platform ? 1 : 0) - (a.platform ? 1 : 0) || (b.partner ? 1 : 0) - (a.partner ? 1 : 0) || b.exitUsd - a.exitUsd);
   const tokens = rows.slice(0, MAX_TOKENS);
   const head = await client.getBlockNumber();
   const out = {
     chainId: CHAIN_ID,
     checkedAt: new Date().toISOString(),
     checkedBlock: Number(head),
-    criteria: { hooks: { gen3: ADDR.PONS_HOOK, v2: ADDR.PONS_V2_HOOK }, quote: "ORBIO, or any for the platform token", template: `PonsV2LauncherToken, ORBIO's code (${ORBIO})`, minExitUsdForSelling0_1PctOfSupply: MIN_EXIT_USD, maxTokens: MAX_TOKENS },
+    criteria: { hooks: { gen3: ADDR.PONS_HOOK, v2: ADDR.PONS_V2_HOOK }, quote: "ORBIO, or any for the platform token, or ETH, USDG or ORBIO for a partner token", partners: PARTNERS, template: `PonsV2LauncherToken, ORBIO's code (${ORBIO})`, minExitUsdForSelling0_1PctOfSupply: MIN_EXIT_USD, maxTokens: MAX_TOKENS },
     rejected,
     tokens,
   };

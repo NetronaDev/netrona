@@ -45,7 +45,7 @@ function stepSummary(s: WorkflowStep, data: ComposerData): string {
   }
 }
 
-const PROTOCOL_NAME: Record<string, string> = { "uniswap-v3": "Uniswap", "uniswap-v4": "Uniswap", "morpho-vaults": "Morpho Vaults", "morpho-blue": "Morpho Blue", orbio: "Orbio", delta: "Delta" };
+const PROTOCOL_NAME: Record<string, string> = { "uniswap-v3": "Uniswap", "uniswap-v4": "Uniswap", "morpho-vaults": "Morpho Vaults", "morpho-blue": "Morpho Blue", orbio: "Orbio", delta: "Delta", priors: "Priors" };
 
 /** What a step acts on, for its node: the protocol's logo, or for a best-route swap the token it ends in. */
 function stepMark(s: WorkflowStep, data: ComposerData): { protocol?: string; token?: { symbol: string; address: string } } {
@@ -200,6 +200,10 @@ function ComposerWorkspace({ data, params }: { data: ComposerData; params: Pick<
     // Delta: stake ETH in the Delta vault that holds the most liquidity (a vault takes either of its two tokens; ETH goes in as WETH)
     const deltaVault = p === "delta" ? data.vaults.find((v) => v.delta && !v.minor) : undefined;
     if (deltaVault) return { wf: { ...blank(`ETH into ${deltaVault.label}`), input: { token: zeroAddress, amount: "0.01" }, branches: [{ shareBps: 10_000, steps: [{ id: "s1", action: "deposit", vault: deltaVault.address as Address }] }] }, msg: fail };
+    // Priors: lend 25 USDG to its credit pool
+    const priorsPool = p === "priors" ? data.vaults.find((v) => v.priors) : undefined;
+    const usdgTok = data.tokens.find((x) => x.symbol === "USDG");
+    if (priorsPool && usdgTok) return { wf: { ...blank(`USDG into the ${priorsPool.label}`), input: { token: usdgTok.address as Address, amount: "25" }, branches: [{ shareBps: 10_000, steps: [{ id: "s1", action: "deposit", vault: priorsPool.address as Address }] }] }, msg: fail };
     // Orbio sells CREDIT for USDG: open that swap, best price (Orbio's book or the Uniswap pools, whichever pays more).
     const credit = p === "orbio" ? data.tokens.find((x) => x.symbol === "CREDIT") : undefined;
     const usdg = data.tokens.find((x) => x.symbol === "USDG");

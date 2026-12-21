@@ -55,6 +55,25 @@ export const deltaVaultAbi = parseAbi([
   "function withdraw(uint256 shares, uint256 amount0Min, uint256 amount1Min, address to) returns (uint256 amount0, uint256 amount1)",
 ]);
 
+/** Priors CreditPoolV2 (priors.trade), Sourcify exact_match, checked 2026-12-21. Lender side only. */
+export const priorsPoolAbi = parseAbi([
+  "function usdg() view returns (address)",
+  "function seeded() view returns (bool)",
+  "function pausedUntil() view returns (uint64)",
+  "function totalAssets() view returns (uint256)",
+  "function totalShares() view returns (uint256)",
+  "function poolLiquidity() view returns (uint256)",
+  "function totalPrincipalOut() view returns (uint256)",
+  "function convertToShares(uint256 assets) view returns (uint256)",
+  "function convertToAssets(uint256 shares) view returns (uint256)",
+  "function shares(address) view returns (uint256)",
+  "function lastDepositAt(address) view returns (uint64)",
+  "function MIN_HOLD() view returns (uint64)",
+  "function EARLY_EXIT_BPS() view returns (uint256)",
+  "function deposit(uint256 assets, address receiver, uint256 minShares) returns (uint256 minted)",
+  "function withdraw(uint256 shares, address receiver) returns (uint256 out)",
+]);
+
 export const deltaFarmAbi = parseAbi([
   "function stake(uint256 amount)",
   "function stakeFor(address account, uint256 amount)",

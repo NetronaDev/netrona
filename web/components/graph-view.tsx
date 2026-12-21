@@ -55,6 +55,7 @@ const PROTOCOL_COLOR: Record<string, string> = {
   weth: "var(--graph-weth)",
   orbio: "var(--graph-orbio)",
   delta: "var(--graph-delta)",
+  priors: "var(--graph-priors)",
 };
 const colorOf = (pid: string) => PROTOCOL_COLOR[pid] ?? "var(--graph-other)";
 

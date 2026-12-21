@@ -4,7 +4,7 @@ import { useState } from "react";
 import type { Address } from "viem";
 import type { Issue, WorkflowSpec, WorkflowStep } from "@netrona/sdk";
 import { compact } from "@/lib/format";
-import { erc, symbolOf, tokensAlong, type ComposerData } from "./model";
+import { endsHere, erc, symbolOf, tokensAlong, type ComposerData } from "./model";
 
 type Sel = { kind: "input" } | { kind: "step"; bi: number; si: number } | { kind: "branch"; bi: number } | null;
 
@@ -50,7 +50,7 @@ export function Inspector({
               ))}
             </optgroup>
             <optgroup label="Vault shares you hold">
-              {data.vaults.filter((v) => !v.delta && (!v.minor || lc(v.address) === lc(wf.input.token))).map((v) => (
+              {data.vaults.filter((v) => !endsHere(v) && (!v.minor || lc(v.address) === lc(wf.input.token))).map((v) => (
                 <option key={v.address} value={v.address}>
                   {v.label} shares
                 </option>
@@ -232,11 +232,13 @@ export function Inspector({
           onChange={(v) => set({ vault: v as Address })}
           data={data}
           fits={(v) => (step.action === "deposit" ? (v.delta ? v.delta.tokens.some((t) => lc(t) === recvErc) : lc(v.asset) === recvErc) : lc(v.address) === lc(receives))}
-          only={step.action === "withdraw" ? (v) => !v.delta : undefined}
+          only={step.action === "withdraw" ? (v) => !endsHere(v) : undefined}
           hint={
             data.vaults.find((v) => lc(v.address) === lc(step.vault))?.delta
               ? "Delta adds your token and the other one to its Uniswap V3 range and stakes the shares for you, so the branch ends here. Withdraw and rewards are on Positions."
-              : step.action === "deposit"
+              : data.vaults.find((v) => lc(v.address) === lc(step.vault))?.priors
+                ? "Priors lends your USDG to AI agents whose credit lines a sponsor backs in full. The shares stay in your name and cannot be moved, so the branch ends here. Withdraw on Positions; within 7 days it costs 0.5%."
+                : step.action === "deposit"
                 ? `Vaults that take ${symbolOf(receives, data)} are listed first.`
                 : "Withdraw needs shares of the vault the step receives."
           }
@@ -398,12 +400,12 @@ function VaultPicker({ value, onChange, data, fits, hint, only }: { value: strin
           {sorted.map((v) => (
             <option key={v.address} value={v.address}>
               {fits(v) ? "" : "✕ "}
-              {v.delta ? `${v.label} · takes ${v.assetSymbol}, staked` : `${v.label} · ${compact(v.totalAssets, data.tokens.find((t) => lc(t.address) === lc(v.asset))?.decimals ?? 18)} ${v.assetSymbol}`}
+              {v.delta ? `${v.label} · takes ${v.assetSymbol}, staked` : v.priors ? `${v.label} · takes ${v.assetSymbol}, lent` : `${v.label} · ${compact(v.totalAssets, data.tokens.find((t) => lc(t.address) === lc(v.asset))?.decimals ?? 18)} ${v.assetSymbol}`}
             </option>
           ))}
         </select>
       </label>
-      <span className="mt-1 block text-[11.5px] text-text-3">{hint}{pool.find((v) => lc(v.address) === lc(value))?.delta ? "" : " Total assets as indexed; the review reads them live."}</span>
+      <span className="mt-1 block text-[11.5px] text-text-3">{hint}{endsHere(pool.find((v) => lc(v.address) === lc(value))) ? "" : " Total assets as indexed; the review reads them live."}</span>
       {hidden > 0 && (
         <button type="button" onClick={() => setAll((x) => !x)} aria-pressed={all} className="mt-1 text-[11.5px] font-medium text-accent hover:text-accent-ink">
           {all ? "Hide trial and small vaults" : `Show all (${hidden} trial or small vaults hidden)`}

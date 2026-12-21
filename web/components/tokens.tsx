@@ -21,6 +21,8 @@ const LOGOS: Record<string, string> = {
   SPCX: "/tokens/spcx.svg",
   ORBIO: "/tokens/orbio.png", // orbio.so/icon.png, the issuer's own mark, 2026-12-20
   NTR: "/netrona-icon.svg", // Netrona's own token
+  PRIORS: "/protocols/priors.svg", // Priors' token: the Priors mark (priors.trade/logo.svg)
+  RAETO: "/tokens/raeto.svg", // raeto.cc/favicon.svg without its C2PA metadata block, 2026-12-21
   // Orbio agent tokens: the image each launch shows on its Pons page (ponsfamily.com/launchpad/<address>), scaled to 128 px, 2026-12-20
   KIVO: "/tokens/kivo.png",
   ORBANCY: "/tokens/orbancy.png",
@@ -69,6 +71,8 @@ const PROTOCOL_LOGOS: Array<[RegExp, string]> = [
   [/uniswap/i, "/protocols/uniswap.svg"],
   [/morpho/i, "/protocols/morpho.svg"],
   [/orbio/i, "/tokens/orbio.png"],
+  [/^delta\b/i, "/protocols/delta.svg"], // deltaliquidity.app/icon.svg on Delta's own background, 2026-12-21
+  [/^priors\b/i, "/protocols/priors.svg"], // priors.trade/logo.svg (its own 64 px tile), 2026-12-21
   [/wrapped ether|^weth$/i, "/protocols/weth.svg"],
   [/robinhood|stock token/i, "/protocols/robinhood.svg"],
 ];

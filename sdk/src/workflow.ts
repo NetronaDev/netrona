@@ -139,6 +139,15 @@ export function validateWorkflow(input: unknown, reg: Registry, opts: { automati
           break;
         }
         case "deposit": {
+          const priors = reg.markets.find((m) => m.kind === "priors-pool" && m.address?.toLowerCase() === s.vault.toLowerCase());
+          if (priors) {
+            // a Priors deposit lends USDG; the shares cannot be transferred, so the branch ends here
+            if (priors.tokens[0]!.toLowerCase() !== curErc.toLowerCase()) {
+              issues.push({ level: "error", path, message: `The Priors credit pool takes USDG, but the step receives ${here}. Add a swap first.` });
+            }
+            cur = "position";
+            break;
+          }
           const delta = reg.markets.find((m) => m.kind === "delta-vault" && m.address?.toLowerCase() === s.vault.toLowerCase());
           if (delta) {
             // a Delta deposit takes either of the vault's two tokens and ends staked in its farm
