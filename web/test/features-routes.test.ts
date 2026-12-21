@@ -170,6 +170,8 @@ describe("contract features", () => {
 
   it("answer 503 not_deployed while the contract is missing", async () => {
     setFlags({ POSITION_GUARD: true, YIELD_ROTATOR: true, STRATEGY_VAULTS: true });
+    // A deployment without the feature contracts: the bundled mainnet file has all three deployed.
+    deploymentFile({});
     for (const p of ["guard", "rotator", "strategies"]) {
       const r = await route<R>(p);
       const res = await r.POST(post(`/api/v1/${p}`, { kind: "follow" }));
