@@ -1,0 +1,114 @@
+{
+  "version": "1.0",
+  "chainId": "4663",
+  "createdAt": 1797785645592,
+  "meta": {
+    "name": "Netrona: allowlist four adapters",
+    "description": "setAdapter(adapter, true) on NetronaRouter 0xA3b33Ce03A2A1c06FCf3D008C6f2893Beeb35A03 for: Orbio CREDIT exchange 0x8009FBE6B8674966590Bd39c8bfD6a6c5dD277a4, Delta vaults 0xaf731e16F6F36b9bEb0d015B813F9678783E8E9e, Uniswap V4, Pons gen3 hook 0x27771Db519a767c70fFc3a991e9C0e7a60fdD932, Uniswap V4, Pons v2 hook 0x2dbA529a08247006e348E8D03FACd693311a0EBc",
+    "txBuilderVersion": "1.18.0",
+    "createdFromSafeAddress": "0x1838Ee7863eec76b05E4C450e21Fe43F8BfF3918",
+    "createdFromOwnerAddress": ""
+  },
+  "transactions": [
+    {
+      "to": "0xA3b33Ce03A2A1c06FCf3D008C6f2893Beeb35A03",
+      "value": "0",
+      "data": null,
+      "contractMethod": {
+        "inputs": [
+          {
+            "internalType": "address",
+            "name": "adapter",
+            "type": "address"
+          },
+          {
+            "internalType": "bool",
+            "name": "enabled",
+            "type": "bool"
+          }
+        ],
+        "name": "setAdapter",
+        "payable": false
+      },
+      "contractInputsValues": {
+        "adapter": "0x8009FBE6B8674966590Bd39c8bfD6a6c5dD277a4",
+        "enabled": "true"
+      }
+    },
+    {
+      "to": "0xA3b33Ce03A2A1c06FCf3D008C6f2893Beeb35A03",
+      "value": "0",
+      "data": null,
+      "contractMethod": {
+        "inputs": [
+          {
+            "internalType": "address",
+            "name": "adapter",
+            "type": "address"
+          },
+          {
+            "internalType": "bool",
+            "name": "enabled",
+            "type": "bool"
+          }
+        ],
+        "name": "setAdapter",
+        "payable": false
+      },
+      "contractInputsValues": {
+        "adapter": "0xaf731e16F6F36b9bEb0d015B813F9678783E8E9e",
+        "enabled": "true"
+      }
+    },
+    {
+      "to": "0xA3b33Ce03A2A1c06FCf3D008C6f2893Beeb35A03",
+      "value": "0",
+      "data": null,
+      "contractMethod": {
+        "inputs": [
+          {
+            "internalType": "address",
+            "name": "adapter",
+            "type": "address"
+          },
+          {
+            "internalType": "bool",
+            "name": "enabled",
+            "type": "bool"
+          }
+        ],
+        "name": "setAdapter",
+        "payable": false
+      },
+      "contractInputsValues": {
+        "adapter": "0x27771Db519a767c70fFc3a991e9C0e7a60fdD932",
+        "enabled": "true"
+      }
+    },
+    {
+      "to": "0xA3b33Ce03A2A1c06FCf3D008C6f2893Beeb35A03",
+      "value": "0",
+      "data": null,
+      "contractMethod": {
+        "inputs": [
+          {
+            "internalType": "address",
+            "name": "adapter",
+            "type": "address"
+          },
+          {
+            "internalType": "bool",
+            "name": "enabled",
+            "type": "bool"
+          }
+        ],
+        "name": "setAdapter",
+        "payable": false
+      },
+      "contractInputsValues": {
+        "adapter": "0x2dbA529a08247006e348E8D03FACd693311a0EBc",
+        "enabled": "true"
+      }
+    }
+  ]
+}
