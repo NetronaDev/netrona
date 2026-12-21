@@ -5,7 +5,7 @@ import mainnetRegistry from "@netrona/sdk/registry";
 import mainnetDeployment from "@netrona/sdk/deployment";
 import testnetRegistry from "@netrona/sdk/registry-testnet";
 import testnetDeployment from "@netrona/sdk/deployment-testnet";
-import { IS_TESTNET, advanceRegistry, buildGraph, minorVault, parseDeployment, type Deployment, type ProtocolGraph, type Registry } from "@netrona/sdk";
+import { IS_TESTNET, advanceRegistry, buildGraph, hiddenByPartner, minorVault, parseDeployment, type Deployment, type ProtocolGraph, type Registry } from "@netrona/sdk";
 import { after } from "next/server";
 import { flags } from "@/lib/config";
 import { rpc } from "./rpc";
@@ -33,6 +33,16 @@ function gateV4(reg: Registry): Registry {
     ),
   };
 }
+
+/** A partner left out of NEXT_PUBLIC_PARTNERS stays in the registry but is not served: its protocol and markets drop out. */
+function gatePartners(reg: Registry): Registry {
+  if (!reg.protocols.some(hiddenByPartner) && !reg.markets.some(hiddenByPartner)) return reg;
+  return { ...reg, protocols: reg.protocols.filter((p) => !hiddenByPartner(p)), markets: reg.markets.filter((m) => !hiddenByPartner(m)) };
+}
+
+/** Every gate a served registry passes. */
+const gate = (reg: Registry): Registry => gateV4(gatePartners(reg));
+
 /**
  * What every page and API serves. `block` is the block the markets and their state were read at;
  * `blockTimestamp` its time; `snapshotBlock` the bundled full pass it grew from; `live` false when the
@@ -41,7 +51,7 @@ function gateV4(reg: Registry): Registry {
 export type ServedRegistry = Registry & { blockTimestamp: number | null; snapshotBlock: number; live: boolean };
 
 /** Bundled snapshot: static facts only (protocol ids for static params). Numbers come from getRegistry(). */
-export const snapshot: ServedRegistry = { ...gateV4(rawRegistry), blockTimestamp: null, snapshotBlock: rawRegistry.block, live: false };
+export const snapshot: ServedRegistry = { ...gate(rawRegistry), blockTimestamp: null, snapshotBlock: rawRegistry.block, live: false };
 
 // The snapshot is only a starting point. getRegistry() advances it to the chain head (new markets, state of
 // every market) and keeps the result in memory. Fresh for FRESH_MS; up to SERVE_MS old it is served while a refresh
@@ -55,7 +65,7 @@ let pending: Promise<ServedRegistry> | undefined;
 function refresh(): Promise<ServedRegistry> {
   pending ??= advanceRegistry(rpc(), current?.reg ?? rawRegistry)
     .then((r) => {
-      const reg: ServedRegistry = { ...gateV4(r), blockTimestamp: r.blockTimestamp, snapshotBlock: r.snapshotBlock, live: true };
+      const reg: ServedRegistry = { ...gate(r), blockTimestamp: r.blockTimestamp, snapshotBlock: r.snapshotBlock, live: true };
       current = { reg, at: Date.now() };
       return reg;
     })

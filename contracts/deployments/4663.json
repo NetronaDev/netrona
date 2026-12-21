@@ -25,5 +25,7 @@
   "uniswapV4PonsAdapter": "0x27771Db519a767c70fFc3a991e9C0e7a60fdD932",
   "uniswapV4PonsAdapterBlock": 142729341,
   "uniswapV4PonsV2Adapter": "0x2dbA529a08247006e348E8D03FACd693311a0EBc",
-  "uniswapV4PonsV2AdapterBlock": 142729353
+  "uniswapV4PonsV2AdapterBlock": 142729353,
+  "priorsPoolAdapter": "0x1BfABF725f562bBE51379dd0C98b6AA56B3F8336",
+  "priorsPoolAdapterBlock": 143324414
 }

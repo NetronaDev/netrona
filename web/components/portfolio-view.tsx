@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { isAddress } from "viem";
-import { IS_TESTNET, explorerAddress } from "@netrona/sdk";
+import { IS_TESTNET, explorerAddress, partnerOn } from "@netrona/sdk";
 import { LpPositions } from "./lp-positions";
 import { RunHistory } from "./run-history";
 import { TxList, useTxRunner, type RunTx } from "./tx-runner";
@@ -137,7 +137,9 @@ const WHAT = [
     t: "Vaults and lending",
     d: IS_TESTNET
       ? "Vault shares and the assets they are worth now."
-      : "Shares in Morpho and Delta vaults, USDG lent in the Priors pool, and Morpho Blue deposits, loans and collateral.",
+      : partnerOn("priors")
+        ? "Shares in Morpho and Delta vaults, USDG lent in the Priors pool, and Morpho Blue deposits, loans and collateral."
+        : "Shares in Morpho and Delta vaults, and Morpho Blue deposits, loans and collateral.",
   },
   ...(IS_TESTNET
     ? []

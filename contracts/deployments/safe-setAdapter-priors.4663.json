@@ -1,0 +1,39 @@
+{
+  "version": "1.0",
+  "chainId": "4663",
+  "createdAt": 1797856360978,
+  "meta": {
+    "name": "Netrona: allowlist the Priors credit pool adapter",
+    "description": "setAdapter(adapter, true) on NetronaRouter 0xA3b33Ce03A2A1c06FCf3D008C6f2893Beeb35A03 for: Priors credit pool 0x1BfABF725f562bBE51379dd0C98b6AA56B3F8336",
+    "txBuilderVersion": "1.18.0",
+    "createdFromSafeAddress": "0x1838Ee7863eec76b05E4C450e21Fe43F8BfF3918",
+    "createdFromOwnerAddress": ""
+  },
+  "transactions": [
+    {
+      "to": "0xA3b33Ce03A2A1c06FCf3D008C6f2893Beeb35A03",
+      "value": "0",
+      "data": null,
+      "contractMethod": {
+        "inputs": [
+          {
+            "internalType": "address",
+            "name": "adapter",
+            "type": "address"
+          },
+          {
+            "internalType": "bool",
+            "name": "enabled",
+            "type": "bool"
+          }
+        ],
+        "name": "setAdapter",
+        "payable": false
+      },
+      "contractInputsValues": {
+        "adapter": "0x1BfABF725f562bBE51379dd0C98b6AA56B3F8336",
+        "enabled": "true"
+      }
+    }
+  ]
+}

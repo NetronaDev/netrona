@@ -54,6 +54,35 @@ const LISTED: Array<{ symbol: string; name: string; address: string; decimals: n
   { symbol: "CREDIT", name: "Orbio Credit", address: "0xe33322da1380e61e5ae5dfb21e7f62924c73004c", decimals: 6 },
 ];
 
+type PonsEntry = { address: string; symbol: string; name: string; decimals: number; partner?: string };
+const PONS_TOKENS = ponsList.tokens as PonsEntry[];
+
+/**
+ * Partner integrations shown on the site. NEXT_PUBLIC_PARTNERS lists the partners switched on, by id, comma separated
+ * (for example "priors,raeto"). A partner left out stays indexed but is hidden: its Pons token leaves the token list,
+ * and the web drops its protocol and every market that touches its token (`hiddenByPartner`). The literal
+ * `process.env.X` read lets Next inline it in client bundles.
+ */
+const PARTNERS_ON = new Set(
+  (process.env.NEXT_PUBLIC_PARTNERS ?? "")
+    .split(",")
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean),
+);
+/** Every partner id the token list knows (lower case): the `partner` of each partner token. */
+export const PARTNER_IDS: ReadonlySet<string> = new Set(PONS_TOKENS.flatMap((t) => (t.partner ? [t.partner.toLowerCase()] : [])));
+export const partnerOn = (id: string): boolean => PARTNERS_ON.has(id.toLowerCase());
+/** Token addresses (lower case) of partners that are switched off. */
+export const HIDDEN_PARTNER_TOKENS: ReadonlySet<string> = new Set(
+  PONS_TOKENS.filter((t) => t.partner && !partnerOn(t.partner)).map((t) => t.address.toLowerCase()),
+);
+/** True when a protocol or market belongs to a partner that is switched off. */
+export function hiddenByPartner(x: { protocolId?: string; id?: string; tokens?: readonly string[] }): boolean {
+  const pid = (x.protocolId ?? x.id ?? "").toLowerCase();
+  if (PARTNER_IDS.has(pid) && !partnerOn(pid)) return true;
+  return !!x.tokens?.some((t) => HIDDEN_PARTNER_TOKENS.has(t.toLowerCase()));
+}
+
 export const CORE_TOKENS: Token[] = [
   { address: NATIVE, symbol: "ETH", name: "Ether", decimals: 18, kind: "native", source: "chain-config" },
   { address: ADDR.WETH, symbol: "WETH", name: "Wrapped Ether", decimals: 18, kind: "wrapped", source: "chain-config" },
@@ -75,8 +104,9 @@ export const CORE_TOKENS: Token[] = [
     kind: "token" as const,
     source: "listed" as const,
   })),
-  // Tokens launched through Pons that passed `pnpm --filter @netrona/indexer pons` (NTR and Orbio's traded agents)
-  ...(IS_TESTNET ? [] : (ponsList.tokens as Array<{ address: string; symbol: string; name: string; decimals: number }>)).map((t) => ({
+  // Tokens launched through Pons that passed `pnpm --filter @netrona/indexer pons` (NTR and Orbio's traded agents),
+  // and partner tokens whose partner is switched on (NEXT_PUBLIC_PARTNERS)
+  ...(IS_TESTNET ? [] : PONS_TOKENS.filter((t) => !t.partner || partnerOn(t.partner))).map((t) => ({
     address: getAddress(t.address),
     symbol: t.symbol,
     name: t.name,
