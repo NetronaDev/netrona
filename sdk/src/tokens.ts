@@ -54,8 +54,13 @@ const LISTED: Array<{ symbol: string; name: string; address: string; decimals: n
   { symbol: "CREDIT", name: "Orbio Credit", address: "0xe33322da1380e61e5ae5dfb21e7f62924c73004c", decimals: 6 },
 ];
 
-type PonsEntry = { address: string; symbol: string; name: string; decimals: number; partner?: string };
+type PonsEntry = { address: string; symbol: string; name: string; decimals: number; partner?: string; platform?: boolean };
 const PONS_TOKENS = ponsList.tokens as PonsEntry[];
+/** Netrona's own token on mainnet (the list marks it from project.config.json), or null on another network. */
+export const PLATFORM_TOKEN: Address | null = (() => {
+  const t = IS_TESTNET ? undefined : PONS_TOKENS.find((x) => x.platform);
+  return t ? getAddress(t.address) : null;
+})();
 
 /**
  * Partner integrations shown on the site. NEXT_PUBLIC_PARTNERS lists the partners switched on, by id, comma separated

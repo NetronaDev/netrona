@@ -1,9 +1,12 @@
 /**
  * Keeper for the Netrona automation layer. Each pass it:
- *   - runs due NetronaAutomation rules,
+ *   - runs due NetronaAutomation rules: per owner the oldest open rules first, one for every wallet and one more per
+ *     200,000 NTR held, each worth at least ORDER_MIN_USD per run,
  *   - runs NetronaPositionGuard guards whose position is at or above its trigger LTV,
  *   - records a daily NetronaYieldRotator checkpoint for every curated vault,
- *   - rotates a NetronaYieldRotator rule into the curated vault that beats its current vault by the owner's minimum gap.
+ *   - rotates a NetronaYieldRotator rule into the curated vault that beats its current vault by the owner's minimum gap,
+ *   - turns router fees held by NetronaFeeBurner into NTR and burns it, once a token's balance is worth BURN_MIN_USD.
+ * Guards, checkpoints and rotations never depend on an NTR balance.
  * Every call is simulated first and sent only when the simulation passes.
  * A keeper has no special power: each contract checks the owner's limits itself (route, schedule, budget, minimum
  * output, trigger, cooldown, gas price ceiling, loss limit) and pays the owner; a keeper only pays gas.
@@ -11,26 +14,45 @@
  *   pnpm keeper            one pass
  *   pnpm keeper --watch    every KEEPER_INTERVAL_SEC (default 60)
  *
- * Env: KEEPER_PRIVATE_KEY (a dedicated wallet with a little ETH for gas), RPC_URLS, NETRONA_NETWORK=testnet for 46630.
+ * Env: KEEPER_PRIVATE_KEY (a dedicated wallet with a little ETH for gas), RPC_URLS, NETRONA_NETWORK=testnet for 46630,
+ * KEEPER_ORDER_SLOTS=0 to run every rule whatever its owner holds, BURN_MIN_USD (default 25) and BURN_MAX_USD (default 100).
  * The key is read from env only and never printed.
  */
 import { readFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { createWalletClient, erc4626Abi, getAddress, http, type Address, type Hex } from "viem";
+import { createWalletClient, erc20Abi, erc4626Abi, formatUnits, getAddress, http, type Address, type Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import {
+  ADDR,
   CHAIN_ID,
+  CORE_TOKENS,
   CURATED_VAULTS,
+  IS_TESTNET,
+  NTR_UNIT,
+  assignSlots,
+  buildGraph,
   createNetronaClient,
+  feeBurnerAbi,
   isDue,
+  isNative,
   netronaAutomationAbi,
+  orderMinUsd,
+  orderValueUsd,
   parseDeployment,
   parseFeatureContracts,
+  parseNtrContracts,
+  planWorkflow,
   positionGuardAbi,
+  readEthUsd,
+  readNtrBalances,
   readRules,
   robinhood,
+  ruleStepsFromPlan,
+  stableUsd,
   yieldRotatorAbi,
+  type Registry,
+  type Rule,
 } from "@netrona/sdk";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -44,7 +66,8 @@ if (!key || !/^0x[0-9a-fA-F]{64}$/.test(key)) {
 const raw = JSON.parse(await readFile(process.env.NETRONA_DEPLOYMENT_FILE || resolve(here, `../../sdk/data/deployment.${CHAIN_ID}.json`), "utf8"));
 const dep = parseDeployment(raw);
 const fc = parseFeatureContracts(raw);
-if (!dep?.automation && !fc.positionGuard && !fc.yieldRotator) {
+const nc = parseNtrContracts(raw);
+if (!dep?.automation && !fc.positionGuard && !fc.yieldRotator && !nc.feeBurner) {
   // Nothing to run yet on this network; a scheduled job should not fail for it.
   console.log(`No Netrona automation contracts are deployed on chain ${CHAIN_ID}; nothing to run.`);
   process.exit(0);
@@ -57,12 +80,49 @@ const DAY = 86_400;
 const reason = (e: unknown) => String((e as { shortMessage?: string }).shortMessage ?? (e as Error).message).split("\n")[0];
 const ids = (n: bigint) => Array.from({ length: Number(n) }, (_, i) => BigInt(i + 1));
 
+const SLOTS_ON = process.env.KEEPER_ORDER_SLOTS !== "0" && !!nc.ntr;
+/** Runs checked together in one eth_call; a pass starts at a different rule each time, so none is always last. */
+const CHECK_BATCH = 20;
+let turn = 0;
+
+/** Rules whose run would succeed right now, checked in batches so a book of waiting orders costs a few calls, not one each. */
+async function runnable(rules: Rule[]): Promise<Rule[]> {
+  const out: Rule[] = [];
+  for (let i = 0; i < rules.length; i += CHECK_BATCH) {
+    const part = rules.slice(i, i + CHECK_BATCH);
+    const r = await client.multicall({
+      allowFailure: true,
+      batchSize: 0,
+      contracts: part.map((x) => ({ address: dep!.automation!, abi: netronaAutomationAbi, functionName: "run", args: [BigInt(x.id), x.steps] })) as never,
+    });
+    part.forEach((x, k) => (r as Array<{ status: string }>)[k]!.status === "success" && out.push(x));
+  }
+  return out;
+}
+
 async function automationPass(now: number) {
   if (!dep?.automation) return;
-  const due = (await readRules(client, dep)).filter((r) => isDue(r, now));
-  if (due.length) log(`automation: ${due.length} rule(s) due`);
-  for (const r of due) {
+  let rules = await readRules(client, dep);
+  if (SLOTS_ON) {
+    const open = rules.filter((r) => r.active && now <= r.expiry);
+    const { served, waiting } = assignSlots(rules, now, await readNtrBalances(client, nc.ntr!, open.map((r) => r.owner)));
+    if (waiting.length) log(`automation: ${waiting.length} rule(s) wait for a slot`);
+    rules = served;
+  }
+  const due = rules.filter((r) => isDue(r, now));
+  if (!due.length) return;
+  const start = turn++ % due.length;
+  const ready = await runnable([...due.slice(start), ...due.slice(0, start)]);
+  log(`automation: ${due.length} rule(s) due, ${ready.length} at their price`);
+  if (!ready.length) return;
+  const ethUsd = await readEthUsd(client);
+  for (const r of ready) {
     try {
+      const usd = IS_TESTNET ? null : await orderValueUsd(client, r, ethUsd);
+      if (!IS_TESTNET && (usd === null || usd < orderMinUsd(r.tokenOut))) {
+        log(`rule #${r.id} skipped: worth ${usd === null ? "an unknown amount" : `${usd.toFixed(2)} USD`} per run, under the minimum`);
+        continue;
+      }
       const { request } = await client.simulateContract({ account, address: dep.automation, abi: netronaAutomationAbi, functionName: "run", args: [BigInt(r.id), r.steps] });
       const hash = await wallet.writeContract(request);
       const rc = await client.waitForTransactionReceipt({ hash });
@@ -70,6 +130,54 @@ async function automationPass(now: number) {
     } catch (e) {
       // A run below the owner's minimum, a spent allowance or an empty balance reverts in simulation: skip it.
       log(`rule #${r.id} skipped: ${reason(e)}`);
+    }
+  }
+}
+
+const BURN_MIN_USD = Number(process.env.BURN_MIN_USD ?? 25);
+const BURN_MAX_USD = Number(process.env.BURN_MAX_USD ?? 100);
+/** The swap into NTR may return this share of its quote at worst. */
+const BURN_FLOOR_BPS = 9_700n;
+let registry: Registry | undefined;
+
+/** Router fees held by NetronaFeeBurner into NTR, burned in the same transaction. One buy per token and pass, at most BURN_MAX_USD. */
+async function burnPass() {
+  const address = nc.feeBurner;
+  if (!address || !nc.ntr || !dep) return;
+  if (getAddress(await client.readContract({ address, abi: feeBurnerAbi, functionName: "operator" })) !== account.address) return;
+  const tokens = CORE_TOKENS.filter((t) => !isNative(t.address));
+  const held = await client.multicall({ allowFailure: false, contracts: tokens.map((t) => ({ address: t.address, abi: erc20Abi, functionName: "balanceOf", args: [address] }) as const) });
+  const ethUsd = await readEthUsd(client);
+  for (const [i, t] of tokens.entries()) {
+    const balance = held[i]!;
+    if (balance === 0n) continue;
+    try {
+      if (t.address === nc.ntr) {
+        if (balance < NTR_UNIT) continue;
+        const { request } = await client.simulateContract({ account, address, abi: feeBurnerAbi, functionName: "burnHeld" });
+        const hash = await wallet.writeContract(request);
+        log(`burned ${formatUnits(balance, 18)} NTR held as fees: ${(await client.waitForTransactionReceipt({ hash })).status} ${hash}`);
+        continue;
+      }
+      registry ??= JSON.parse(await readFile(process.env.NETRONA_REGISTRY_FILE || resolve(here, `../../sdk/data/registry.${CHAIN_ID}.json`), "utf8")) as Registry;
+      const graph = buildGraph(registry);
+      const plan = (amount: bigint, to: Address) =>
+        planWorkflow(
+          client,
+          registry!,
+          { spec: "netrona.workflow/1", name: "Fees", chainId: CHAIN_ID, input: { token: t.address, amount: formatUnits(amount, t.decimals) }, branches: [{ id: "b", shareBps: 10_000, steps: [{ id: "s", action: "swap", tokenOut: to, via: "best" }] }], settings: { slippageBps: 300, deadlineMinutes: 20, mode: "atomic" }, meta: { version: 1 } } as never,
+          { user: address, deployment: dep, graph },
+        );
+      const usd = stableUsd(t.address, balance, ethUsd) ?? stableUsd(ADDR.USDG, (await plan(balance, ADDR.USDG)).branches[0]!.expectedFinal, ethUsd)!;
+      if (usd < BURN_MIN_USD) continue;
+      const amount = usd > BURN_MAX_USD ? (balance * BigInt(Math.floor((BURN_MAX_USD / usd) * 1e6))) / 1_000_000n : balance;
+      const p = await plan(amount, nc.ntr);
+      const br = p.branches[0]!;
+      const { request } = await client.simulateContract({ account, address, abi: feeBurnerAbi, functionName: "buyAndBurn", args: [t.address, br.amountIn, ruleStepsFromPlan(p, dep), (br.expectedFinal * BURN_FLOOR_BPS) / 10_000n] });
+      const hash = await wallet.writeContract(request);
+      log(`bought and burned NTR with ${formatUnits(br.amountIn, t.decimals)} ${t.symbol} of fees: ${(await client.waitForTransactionReceipt({ hash })).status} ${hash}`);
+    } catch (e) {
+      log(`burn from ${t.symbol} skipped: ${reason(e)}`);
     }
   }
 }
@@ -184,6 +292,7 @@ async function pass() {
     ["automation", automationPass],
     ["guard", guardPass],
     ["rotator", rotatorPass],
+    ["burn", burnPass],
   ] as const) {
     try {
       await run(now);
@@ -192,7 +301,7 @@ async function pass() {
       log(`${name} pass failed: ${reason(e)}`);
     }
   }
-  log(`pass done (${due}/3 parts ran)`);
+  log(`pass done (${due}/4 parts ran)`);
 }
 
 await pass();

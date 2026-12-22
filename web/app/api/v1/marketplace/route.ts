@@ -1,17 +1,18 @@
-import { readListings } from "@netrona/sdk";
-import { apiError, deployment, json, getRegistry, shared } from "@/lib/server/data";
-import { rpc } from "@/lib/server/rpc";
+import { apiError, json } from "@/lib/server/data";
+import { marketplace } from "@/lib/server/marketplace";
 
 export const runtime = "nodejs";
 
-/** GET /api/v1/marketplace : published workflows from NetronaRegistry events, each checked against the registry. */
+/**
+ * GET /api/v1/marketplace : published workflows from NetronaRegistry events, each checked against the registry. With
+ * NTR on: `featured` (the newest workflows of authors who hold NTR), `paid` (sealed plans, without their content) and
+ * `pay` (price, sales and tips per workflow, from NetronaWorkflowPay).
+ */
 export async function GET() {
-  const registry = await getRegistry();
-  const dep = deployment();
-  if (!dep?.registry) return json({ deployed: false, listings: [], hidden: [] }, { cache: "short" });
   try {
-    const r = await shared("marketplace", 15_000, () => readListings(rpc(), dep, registry));
-    return json({ deployed: true, registry: dep.registry, ...r }, { cache: "short" });
+    const m = await marketplace();
+    if (!m) return json({ deployed: false, listings: [], hidden: [] }, { cache: "short" });
+    return json({ deployed: true, ...m }, { cache: "short" });
   } catch (e) {
     console.error("[marketplace]", (e as Error).message);
     return apiError(503, "chain_unavailable", "Listings could not be read from the chain. Try again shortly.");

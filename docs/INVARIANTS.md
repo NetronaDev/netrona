@@ -83,3 +83,15 @@ These hold for every code path. Each one has a test; the test name is in bracket
 
 ## Texel credits (wallet only)
 56. A Texel payment is one `transfer` of USDG from the user's wallet to the credits contract fixed in the SDK, 5 to 1,000 USDG, with no approval. It never goes through the router, in "atomic" mode either, because Texel credits the sender; automation refuses it for the same reason. [`sdk/test/texel.test.ts`]
+
+## NTR lock, payments and fee burner
+57. A lock belongs to the account that made it: only that account can start or cancel its notice and withdraw, and it gets back exactly what it locked. There is no owner. [`test_nobodyTouchesAnotherLock`, `testFuzz_roundTripReturnsEverything`]
+58. NTR under notice stops counting for its subject at once and cannot leave before 7 days; a second request restarts the notice for the whole leaving amount. [`test_leavingTakesTheFullNotice`, `test_secondRequestRestartsTheNotice`]
+59. `NetronaWorkflowPay` never holds a balance: a tip or a price goes from payer to author in one transfer, all of it. [`testFuzz_tipsGoStraightThrough`, `test_buyPaysTheAuthorAndLeavesAReceipt`]
+60. A buyer never pays more than the `maxPrice` they signed, and pays once per plan. A receipt outlives the listing. [`test_aRaisedPriceIsNotCharged`, `test_receiptOutlivesTheListing`]
+61. NTR leaves `NetronaFeeBurner` only by burning. The operator can only call a route that ends in NTR with a minimum above zero, and everything bought is burned in the same transaction. [`test_theOperatorCanOnlyReachNtr`, `test_minimumsHold`, `testFuzz_everythingBoughtIsBurned`]
+62. The owner of the burner can move out other tokens, never NTR. [`test_ownerMovesOutOtherTokensNeverNtr`]
+63. The burner cannot stop the router: the router only transfers its fee to the address, it never calls it. [`test_aBrokenBurnerNeverStopsTheRouter`]
+64. Every NTR approval the site asks for is the exact amount of that call. Approvals for orders are the sum of what the wallet's open orders may still spend; cancelling one lowers it to the rest. [`sdk/test/ntr.test.ts`, mainnet simulation 2026-12-22]
+65. A failed balance read gives the free limits, never more, and is tried again on the next request. Holding NTR is never needed to cancel an order, leave a lock or withdraw.
+66. The full text of a paid plan is served only to its author or to a wallet the chain says has bought it, and only when it matches the hash on chain. [`web/test/ntr-routes.test.ts`]

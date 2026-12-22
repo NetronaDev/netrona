@@ -51,6 +51,8 @@ export const flags = {
   timeMachine: process.env.NEXT_PUBLIC_FEATURE_TIME_MACHINE === "1",
   /** Yield Rotator: move a vault position to the best curated vault (needs NetronaYieldRotator). */
   yieldRotator: process.env.NEXT_PUBLIC_FEATURE_YIELD_ROTATOR === "1",
+  /** What NTR opens on Netrona, the NTR and tokenomics pages. Parts with a contract also need it in the deployment file. */
+  ntr: process.env.NEXT_PUBLIC_FEATURE_NTR === "1",
 };
 
 /** WalletConnect (Reown) project id: env first, then project.config.json. Null hides "Wallet on your phone". */

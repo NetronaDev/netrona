@@ -58,6 +58,8 @@ export function Footer() {
             <li><Link href="/graph" className="block py-2.5 text-text-2 hover:text-text sm:inline sm:py-0">Protocol map</Link></li>
             <li><Link href="/portfolio" className="block py-2.5 text-text-2 hover:text-text sm:inline sm:py-0">Your positions</Link></li>
             <li><Link href="/developers" className="block py-2.5 text-text-2 hover:text-text sm:inline sm:py-0">API, SDK and MCP</Link></li>
+            {flags.ntr && <li><Link href="/ntr" className="block py-2.5 text-text-2 hover:text-text sm:inline sm:py-0">NTR</Link></li>}
+            {flags.ntr && <li><Link href="/tokenomics" className="block py-2.5 text-text-2 hover:text-text sm:inline sm:py-0">Tokenomics</Link></li>}
             <li><Link href="/docs" className="block py-2.5 text-text-2 hover:text-text sm:inline sm:py-0">Docs</Link></li>
           </ul>
         </div>

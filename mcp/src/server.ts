@@ -41,24 +41,44 @@ import {
   ruleStepsFromPlan,
   createRuleTxs,
   cancelRuleTxs,
+  openBudget,
+  ORDER_MAX_FLOOR_BPS,
+  ORDER_MAX_DAYS,
+  orderMinUsd,
+  orderValueUsd,
+  readEthUsd,
+  ntrAccess,
+  parseNtrContracts,
+  readNtrBalances,
   readListings,
   publishWorkflowTx,
   readLpPositions,
   lpActionTxs,
+  robinhood,
   type Edge,
   type Intent,
   type Registry,
 } from "@netrona/sdk";
+import project from "../../project.config.json" with { type: "json" };
 
 const require = createRequire(import.meta.url);
 const registry = require(IS_TESTNET ? "@netrona/sdk/registry-testnet" : "@netrona/sdk/registry") as Registry;
 const graph = buildGraph(registry);
-const deployment = (() => {
+const deploymentFile = (() => {
   const f = process.env.NETRONA_DEPLOYMENT_FILE;
-  if (f && existsSync(f)) return parseDeployment(JSON.parse(readFileSync(f, "utf8")));
-  return parseDeployment(require(IS_TESTNET ? "@netrona/sdk/deployment-testnet" : "@netrona/sdk/deployment"));
+  if (f && existsSync(f)) return JSON.parse(readFileSync(f, "utf8"));
+  return require(IS_TESTNET ? "@netrona/sdk/deployment-testnet" : "@netrona/sdk/deployment");
 })();
-const client = createNetronaClient((process.env.RPC_URLS ?? "").split(",").map((s) => s.trim()).filter(Boolean));
+const deployment = parseDeployment(deploymentFile);
+const ntr = parseNtrContracts(deploymentFile).ntr;
+/**
+ * Chain reads: RPC_URLS when set. Otherwise, with NETRONA_KEY (made on the site's NTR page), Netrona's read-only relay
+ * at the limits of the wallet behind the key, then the public RPC for calls the relay does not carry.
+ */
+const RELAY = `${(process.env.NETRONA_URL ?? project.site).replace(/\/$/, "")}/api/rpc`;
+const key = process.env.NETRONA_KEY?.trim();
+const own = (process.env.RPC_URLS ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+const client = own.length || !key ? createNetronaClient(own) : createNetronaClient([RELAY, robinhood.rpcUrls.default.http[0]!], { headers: { [RELAY]: { "x-netrona-key": key } } });
 
 const out = (v: unknown) => ({ content: [{ type: "text" as const, text: JSON.stringify(v, (_k, x) => (typeof x === "bigint" ? x.toString() : x), 2) }] });
 const fail = (message: string) => ({ isError: true, content: [{ type: "text" as const, text: message }] });
@@ -328,14 +348,14 @@ server.registerTool(
   "create_automation",
   {
     description:
-      "Unsigned transactions that create an automation rule from a one-branch workflow: the workflow's input amount is spent per run, through the router, on a fixed route, paid to the user. Returns today's quote, the minimum per run (floorBps of it), the exact budget approval and createRule. Anyone may trigger a due run; it can only do what the user signed.",
+      "Unsigned transactions that create an automation rule from a one-branch workflow: the workflow's input amount is spent per run, through the router, on a fixed route, paid to the user. Returns today's quote, the minimum per run (floorBps of it), the exact budget approval and createRule. A floorBps above 10000 makes a price order: 12500 buys 20% cheaper than now, 15000 sells 50% higher; it waits until the route returns that much. Netrona's keeper runs one open rule per wallet and one more per 200,000 NTR held, oldest first; anyone may trigger a due run, and it can only do what the user signed.",
     inputSchema: {
       workflow: z.record(z.unknown()),
       user: z.string(),
       runs: z.number().int().min(1).max(1000),
       intervalMinutes: z.number().min(1).max(525_600),
       expiryDays: z.number().gt(0).max(365),
-      floorBps: z.number().int().min(5000).max(10_000).default(9800),
+      floorBps: z.number().int().min(5000).max(ORDER_MAX_FLOOR_BPS).default(9800),
     },
   },
   async ({ workflow, user, runs, intervalMinutes, expiryDays, floorBps }) => {
@@ -348,16 +368,24 @@ server.registerTool(
       const p = await planWorkflow(client, registry, { ...v.spec, settings: { ...v.spec.settings, mode: "atomic" } }, { user: u, deployment, graph });
       const steps = ruleStepsFromPlan(p, deployment);
       const br = p.branches[0]!;
+      if (floorBps > 10_000 && br.terminal) return out({ ok: false, reason: "This route ends in a position without a token, so it has no price to wait for. End it in a token or an ERC-4626 vault." });
+      if (floorBps > 10_000 && expiryDays > ORDER_MAX_DAYS) return out({ ok: false, reason: `A price order lasts at most ${ORDER_MAX_DAYS} days.` });
       const floor = br.terminal ? 0n : (br.expectedFinal * BigInt(floorBps)) / 10_000n;
+      if (!IS_TESTNET) {
+        const usd = await orderValueUsd(client, { tokenIn: steps[0]!.tokenIn, tokenOut: br.finalToken, amountPerRun: br.amountIn, minOutPerRun: floor }, await readEthUsd(client));
+        const min = orderMinUsd(br.finalToken);
+        if (usd === null || usd < min) return out({ ok: false, reason: usd === null ? "Start or end the rule in Ethereum, USDG or a curated vault." : `Each run needs to be worth at least ${min} USD. This one is worth ${usd.toFixed(2)} USD.` });
+      }
+      const other = openBudget(await readRules(client, deployment, u), steps[0]!.tokenIn, Math.floor(Date.now() / 1000));
       const allowance = await client.readContract({ address: steps[0]!.tokenIn, abi: erc20Abi, functionName: "allowance", args: [u, deployment.automation] });
       const expiry = Math.floor(Date.now() / 1000) + Math.round(expiryDays * 86_400);
-      const txs = createRuleTxs(deployment, steps, { amountPerRun: br.amountIn, minOutPerRun: floor, maxRuns: runs, intervalSeconds: runs > 1 ? Math.floor(intervalMinutes * 60) : 0, start: 0, expiry, unwrapEth: br.unwrapEth }, allowance);
+      const txs = createRuleTxs(deployment, steps, { amountPerRun: br.amountIn, minOutPerRun: floor, maxRuns: runs, intervalSeconds: runs > 1 ? Math.floor(intervalMinutes * 60) : 0, start: 0, expiry, unwrapEth: br.unwrapEth }, allowance, other);
       return out({
         ok: true,
         rule: { tokenIn: steps[0]!.tokenIn, amountPerRun: br.amountIn, budget: br.amountIn * BigInt(runs), runs, intervalMinutes, expiry, quotedOutPerRun: br.terminal ? null : br.expectedFinal, minOutPerRun: floor, route: br.legs.map((l) => l.description) },
         warnings: p.warnings,
         transactions: unsignedTxs(u, txs),
-        instructions: "The user signs each transaction in order in their own wallet. The approval is exactly the budget (amount per run times runs).",
+        instructions: "The user signs each transaction in order in their own wallet. The approval is exactly the budget (amount per run times runs) plus what the user's other open rules on the same token still need.",
       });
     } catch (e) {
       return fail(e instanceof PlanError ? e.message : `Could not prepare: ${(e as Error).message.slice(0, 200)}`);
@@ -368,20 +396,36 @@ server.registerTool(
 server.registerTool(
   "cancel_automation",
   {
-    description: "Unsigned transactions that cancel one of the user's rules and set the remaining allowance for Netrona Automation back to zero.",
+    description: "Unsigned transactions that cancel one of the user's rules and lower the allowance for Netrona Automation to what the user's other open rules still need (zero when there are none).",
     inputSchema: { id: z.number().int().min(1), user: z.string() },
   },
   async ({ id, user }) => {
     if (!deployment?.automation) return out({ ok: false, reason: "Netrona Automation is not deployed on this network." });
     if (!isAddress(user)) return fail("user must be the rule's owner.");
     try {
-      const rule = (await readRules(client, deployment, getAddress(user))).find((r) => r.id === id);
+      const rules = await readRules(client, deployment, getAddress(user));
+      const rule = rules.find((r) => r.id === id);
       if (!rule) return out({ ok: false, reason: `Rule #${id} does not belong to ${user}.` });
       if (!rule.active) return out({ ok: false, reason: `Rule #${id} is already ended.` });
-      return out({ ok: true, transactions: unsignedTxs(getAddress(user), cancelRuleTxs(deployment, rule)) });
+      return out({ ok: true, transactions: unsignedTxs(getAddress(user), cancelRuleTxs(deployment, rule, openBudget(rules, rule.tokenIn, Math.floor(Date.now() / 1000), rule.id))) });
     } catch (e) {
       return fail(`Chain read failed: ${(e as Error).message.slice(0, 200)}`);
     }
+  },
+);
+
+server.registerTool(
+  "ntr_access",
+  {
+    description: "What a wallet's NTR balance opens on Netrona right now: orders the keeper runs at once, Say it drafts per day, API and relay requests per minute and featured workflows. Read from the token's balanceOf; nothing is locked or spent.",
+    inputSchema: { wallet: z.string() },
+  },
+  async ({ wallet }) => {
+    if (!ntr) return out({ ok: false, reason: "NTR is not on this network." });
+    if (!isAddress(wallet)) return fail("wallet must be an address.");
+    const held = (await readNtrBalances(client, ntr, [wallet])).get(wallet.toLowerCase());
+    if (held === null || held === undefined) return fail("The NTR balance could not be read from the chain.");
+    return out({ ok: true, ntr, wallet: getAddress(wallet), balance: held, ...ntrAccess(held) });
   },
 );
 

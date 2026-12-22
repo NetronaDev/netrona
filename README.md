@@ -14,7 +14,7 @@ checks the live deployment from the chain.
 
 | Path | Contents |
 | --- | --- |
-| `contracts/` | Foundry project. `NetronaRouter` (atomic execution through allowlisted adapters, fee capped at 50 bps), adapters for Uniswap V3, Uniswap V4, ERC-4626 vaults and Morpho Blue, `NetronaRegistry`, `NetronaAutomation`, unit and fork tests. |
+| `contracts/` | Foundry project. `NetronaRouter` (atomic execution through allowlisted adapters, fee capped at 50 bps), adapters for Uniswap V3, Uniswap V4, ERC-4626 vaults and Morpho Blue, `NetronaRegistry`, `NetronaAutomation`, the NTR contracts in `src/ntr`, unit and fork tests. |
 | `sdk/` | `@netrona/sdk`: chain config, tokens, ABIs, adapters, discovery, graph, workflow spec, planner, simulation, positions. `data/registry.4663.json` is the indexed snapshot. |
 | `indexer/` | `discover` rebuilds the registry from chain; `watch` keeps it current. |
 | `mcp/` | MCP stdio server that prepares transactions and never signs. |
@@ -33,6 +33,9 @@ checks the live deployment from the chain.
 | MorphoBlueAdapter | [`0xfd6ea91019c7c8e36694d018FBD78cD00af9b371`](https://robinhoodchain.blockscout.com/address/0xfd6ea91019c7c8e36694d018FBD78cD00af9b371) |
 | NetronaRegistry | [`0x2FE0bEE0A2e32350a04FecB61Ba5FedAd625d633`](https://robinhoodchain.blockscout.com/address/0x2FE0bEE0A2e32350a04FecB61Ba5FedAd625d633) |
 | NetronaAutomation | [`0x16b3CeD62C79CFb1AB8C231e8A246f15028944AE`](https://robinhoodchain.blockscout.com/address/0x16b3CeD62C79CFb1AB8C231e8A246f15028944AE) |
+| NetronaLock | [`0x7c9E3492dfED336261285EA6463a760E445BF94c`](https://robinhoodchain.blockscout.com/address/0x7c9E3492dfED336261285EA6463a760E445BF94c) |
+| NetronaWorkflowPay | [`0x5ce0619D832a62c56C5dFd05f88c2eaE7C73b786`](https://robinhoodchain.blockscout.com/address/0x5ce0619D832a62c56C5dFd05f88c2eaE7C73b786) |
+| NetronaFeeBurner | [`0x1cf6c6A852015aDbB49Bfa9896600BC19497eE20`](https://robinhoodchain.blockscout.com/address/0x1cf6c6A852015aDbB49Bfa9896600BC19497eE20) |
 
 The router fee is 10 bps of the amount in and appears in the plan before signing.
 

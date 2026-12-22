@@ -3,6 +3,7 @@ import Link from "next/link";
 import { explorerAddress } from "@netrona/sdk";
 import { PageHeader } from "@/components/ui";
 import { Arrow } from "@/components/brand";
+import { flags } from "@/lib/config";
 import { deployment } from "@/lib/server/data";
 import { short } from "@/lib/format";
 import { DocsToc } from "@/components/docs-toc";
@@ -222,10 +223,44 @@ const SECTIONS: Array<{ id: string; title: string; body: React.ReactNode }> = [
   },
 ];
 
+const NTR_SECTION = {
+  id: "ntr",
+  title: "What NTR does",
+  body: (
+    <>
+      <p>
+        NTR is an ERC-20 with a fixed supply and a <code>burn</code> function.
+        Netrona reads <code>balanceOf</code> when it runs an order, counts a
+        request or lists a workflow, so holding it takes no deposit. Every{" "}
+        <strong>200,000 NTR</strong> adds one open order for the keeper to run,
+        plus more {flags.sayIt ? "drafts, " : ""}API requests and RPC relay requests. Every{" "}
+        <strong>1,000,000 NTR</strong> features one of your published workflows.
+      </p>
+      <p>
+        NTR is also paid and locked through contracts you call yourself: a tip
+        or a sealed plan goes from your wallet to its author, and a lock in{" "}
+        <code>NetronaLock</code> stands behind a coin or a strategy vault until
+        you start its 7 day notice.
+      </p>
+      <p>
+        <Link href="/ntr" className="text-accent hover:text-accent-ink">
+          See what your wallet opens
+        </Link>{" "}
+        or read the{" "}
+        <Link href="/tokenomics" className="text-accent hover:text-accent-ink">
+          supply and fees
+        </Link>
+        .
+      </p>
+    </>
+  ),
+};
+
 export default function Docs() {
   const dep = deployment();
+  const sections = flags.ntr ? [...SECTIONS, NTR_SECTION] : SECTIONS;
   const toc = [
-    ...SECTIONS.map((s) => ({ id: s.id, title: s.title })),
+    ...sections.map((s) => ({ id: s.id, title: s.title })),
     { id: "contracts", title: "Contracts" },
   ];
   return (
@@ -238,7 +273,7 @@ export default function Docs() {
       <div className="grid grid-cols-[minmax(0,1fr)] gap-x-12 lg:grid-cols-[220px_minmax(0,1fr)]">
         <DocsToc items={toc} />
         <div className="max-w-3xl">
-          {SECTIONS.map((s, i) => (
+          {sections.map((s, i) => (
             <section
               key={s.id}
               id={s.id}
@@ -258,7 +293,7 @@ export default function Docs() {
             className="scroll-mt-32 space-y-3 pt-10 text-[15px] text-text-2 lg:scroll-mt-24"
           >
             <p className="num text-[12px] text-text-3">
-              {String(SECTIONS.length + 1).padStart(2, "0")}
+              {String(sections.length + 1).padStart(2, "0")}
             </p>
             <h2 className="display text-[28px] text-text sm:text-[32px]">
               Contracts

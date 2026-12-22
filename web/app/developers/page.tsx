@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PageHeader } from "@/components/ui";
-import { site } from "@/lib/config";
+import { flags, site } from "@/lib/config";
 import { AdapterRegistry } from "@/components/adapter-registry";
 import { CodeBlock } from "@/components/code-block";
 import { Arrow, ExternalIcon } from "@/components/brand";
@@ -119,6 +119,15 @@ const API: Array<{ group: string; items: Endpoint[] }> = [
   },
 ];
 
+const NTR_API: { group: string; items: Endpoint[] } = {
+  group: "NTR",
+  items: [
+    { m: "GET", p: "/api/v1/ntr", d: "NTR supply read from the chain, the contracts that use it and what a balance opens. Add ?address= for one wallet.", try: "/api/v1/ntr" },
+    { m: "POST", p: "/api/v1/ntr/key", d: "Trade a signed EIP-4361 message for an access key. Send it as x-netrona-key and requests use that wallet's limits." },
+    { m: "GET", p: "/api/v1/ntr/coin?address=", d: "Whether a Pons coin passes the listing checks, and how much NTR is locked behind it." },
+  ],
+};
+
 const MCP: Array<[string, string]> = [
   [
     "discover_protocols",
@@ -140,8 +149,13 @@ const MCP: Array<[string, string]> = [
     "Transactions ready for the user's wallet, unsigned.",
   ],
   ["get_execution_status", "Whether sent transactions have landed."],
-  ["create_automation", "Replies that automation is switched off for now."],
-  ["cancel_automation", "Replies that automation is switched off for now."],
+];
+/** The automation tools follow the NetronaAutomation deployment, like the tools themselves. */
+const mcpTools = (automation: boolean): Array<[string, string]> => [
+  ...MCP,
+  ["create_automation", automation ? "Transactions for a scheduled plan or a price order, unsigned." : "Replies that automation is switched off for now."],
+  ["cancel_automation", automation ? "Transactions that cancel a rule and set its allowance back, unsigned." : "Replies that automation is switched off for now."],
+  ...(flags.ntr ? ([["ntr_access", "What a wallet's NTR balance opens: orders, API and relay limits."]] as Array<[string, string]>) : []),
 ];
 
 const ENTRY = [
@@ -279,7 +293,7 @@ export default function Developers() {
           GET to see a live answer.
         </SectionTitle>
         <div className="space-y-4">
-          {API.map((g) => (
+          {[...API, ...(flags.ntr ? [NTR_API] : [])].map((g) => (
             <div
               key={g.group}
               className="overflow-hidden rounded-xl border border-line bg-card"
@@ -389,7 +403,7 @@ export default function Developers() {
           them in their own wallet.
         </SectionTitle>
         <div className="grid gap-px overflow-hidden rounded-xl border border-line bg-line sm:grid-cols-2 lg:grid-cols-3">
-          {MCP.map(([n, d]) => (
+          {mcpTools(!!deployment()?.automation).map(([n, d]) => (
             <div key={n} className="bg-card p-4">
               <p className="break-all font-mono text-[13px] text-accent-ink">
                 {n}
@@ -400,6 +414,14 @@ export default function Developers() {
         </div>
         <p className="mb-2 mt-6 text-[13px] text-text-3">Example client config:</p>
         <CodeBlock code={MCP_SAMPLE} />
+        {flags.ntr && (
+          <p className="mt-4 text-[14px] text-text-2">
+            Without an RPC of your own the server reads through Netrona&apos;s relay. Add <code className="font-mono text-text">NETRONA_KEY</code> to its environment and the relay uses your wallet&apos;s limits.{" "}
+            <Link href="/ntr#key" className="text-accent hover:text-accent-ink">
+              Make a key
+            </Link>
+          </p>
+        )}
       </section>
 
       <div className="mt-16 flex flex-col items-start justify-between gap-4 rounded-2xl bg-ink p-6 text-ink-text sm:flex-row sm:items-center sm:p-8">

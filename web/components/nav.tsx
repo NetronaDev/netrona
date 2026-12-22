@@ -17,6 +17,7 @@ const LINKS = [
   { href: "/portfolio", label: "Positions" },
   // feature flags hide everything when off
   ...(flags.automation ? [{ href: "/automation", label: "Automation" }] : []),
+  ...(flags.ntr ? [{ href: "/ntr", label: "NTR" }] : []),
   { href: "/soon", label: allLive ? "New" : "Coming soon" },
   { href: "/developers", label: "Builders" },
   { href: "/docs", label: "Docs" },
@@ -41,11 +42,11 @@ export function Nav({ xUrl, githubUrl }: { xUrl: string | null; githubUrl: strin
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-3 focus:z-50 focus:rounded-md focus:bg-card focus:px-3 focus:py-2 focus:text-[14px] focus:shadow-[var(--shadow-md)]">
         Skip to content
       </a>
-      <div className="mx-auto flex h-14 max-w-[1280px] items-center gap-6 px-4 sm:px-6">
+      <div className="mx-auto flex h-14 max-w-[1280px] items-center gap-3 px-4 sm:gap-6 sm:px-6 lg:gap-4 xl:gap-6">
         <Link href="/" aria-label="Netrona home" className="shrink-0">
           <Wordmark />
         </Link>
-        <nav className="hidden h-full items-stretch gap-1 lg:flex" aria-label="Main">
+        <nav className="hidden h-full items-stretch lg:flex xl:gap-1" aria-label="Main">
           {LINKS.map((l) => {
             const active = isActive(l.href);
             return (
@@ -53,7 +54,7 @@ export function Nav({ xUrl, githubUrl }: { xUrl: string | null; githubUrl: strin
                 key={l.href}
                 href={l.href}
                 aria-current={active ? "page" : undefined}
-                className={`relative flex items-center px-2.5 text-[13.5px] transition-colors duration-150 after:absolute after:inset-x-2.5 after:-bottom-px after:h-0.5 after:rounded-full after:bg-accent after:transition-transform after:duration-200 ${active ? "font-medium text-text after:scale-x-100" : "text-text-2 after:scale-x-0 hover:text-text"}`}
+                className={`relative flex items-center whitespace-nowrap px-2 text-[13.5px] transition-colors duration-150 after:absolute after:inset-x-2 xl:px-2.5 xl:after:inset-x-2.5 after:-bottom-px after:h-0.5 after:rounded-full after:bg-accent after:transition-transform after:duration-200 ${active ? "font-medium text-text after:scale-x-100" : "text-text-2 after:scale-x-0 hover:text-text"}`}
               >
                 {l.label}
               </Link>

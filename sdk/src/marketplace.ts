@@ -2,6 +2,7 @@ import { decodeEventLog, encodeFunctionData, getAddress, keccak256, toHex, type 
 import { netronaRegistryAbi, netronaRouterAbi } from "./abis";
 import { scanLogs } from "./discovery/logs";
 import { validateWorkflow, type WorkflowSpec } from "./workflow";
+import { parseSealedStub } from "./ntr/sealed";
 import type { Deployment } from "./deployments";
 import type { Registry, TxRequest } from "./types";
 
@@ -31,6 +32,8 @@ export type Listing = {
 };
 
 export type HiddenListing = { id: number; author: Address; block: number; reason: string };
+/** A paid workflow: only the hash of its text is on chain (see ntr/sealed.ts). */
+export type SealedListing = { id: number; author: Address; block: number; tx: Hex; hash: Hex; /** taken down by its author; people who bought it can still open it */ withdrawn: boolean };
 
 export const ONCHAIN_TIERS = ["None", "Community", "Tested", "Maintained"] as const;
 export type OnchainTier = (typeof ONCHAIN_TIERS)[number];
@@ -46,7 +49,7 @@ export type ListedAdapter = {
   block: number;
 };
 
-function protocolsOf(spec: WorkflowSpec, reg: Registry): string[] {
+export function protocolsOf(spec: WorkflowSpec, reg: Registry): string[] {
   const out = new Set<string>();
   for (const b of spec.branches) {
     for (const s of b.steps) {
@@ -61,9 +64,9 @@ function protocolsOf(spec: WorkflowSpec, reg: Registry): string[] {
   return [...out];
 }
 
-/** Every published workflow, newest first. Specs that no longer validate are returned separately with the reason. */
-export async function readListings(client: PublicClient, dep: Deployment, reg: Registry): Promise<{ listings: Listing[]; hidden: HiddenListing[] }> {
-  if (!dep.registry) return { listings: [], hidden: [] };
+/** Every published workflow, newest first. Sealed (paid) ones and specs that no longer validate are returned separately. */
+export async function readListings(client: PublicClient, dep: Deployment, reg: Registry): Promise<{ listings: Listing[]; hidden: HiddenListing[]; sealed: SealedListing[] }> {
+  if (!dep.registry) return { listings: [], hidden: [], sealed: [] };
   const latest = await client.getBlockNumber();
   const from = BigInt(dep.registryBlock ?? dep.startBlock ?? 0);
   const [pub, wd] = await Promise.all([
@@ -73,19 +76,26 @@ export async function readListings(client: PublicClient, dep: Deployment, reg: R
   const withdrawn = new Set(wd.map((l) => BigInt(l.topics[1]!).toString()));
   const listings: Listing[] = [];
   const hidden: HiddenListing[] = [];
+  const sealed: SealedListing[] = [];
   for (const l of pub) {
     const ev = decodeEventLog({ abi: netronaRegistryAbi, eventName: "WorkflowPublished", topics: l.topics as [Hex, ...Hex[]], data: l.data });
     const id = Number(ev.args.id);
     const author = getAddress(ev.args.author);
     const block = Number(l.blockNumber);
-    if (withdrawn.has(String(id))) continue;
+    const gone = withdrawn.has(String(id));
     let parsed: unknown;
     try {
       parsed = JSON.parse(ev.args.spec);
     } catch {
-      hidden.push({ id, author, block, reason: "Not valid JSON" });
+      if (!gone) hidden.push({ id, author, block, reason: "Not valid JSON" });
       continue;
     }
+    const stub = parseSealedStub(parsed);
+    if (stub) {
+      sealed.push({ id, author, block, tx: l.transactionHash!, hash: stub.hash, withdrawn: gone });
+      continue;
+    }
+    if (gone) continue;
     const v = validateWorkflow(parsed, reg, { automation: true });
     if (!v.ok || !v.spec) {
       hidden.push({ id, author, block, reason: v.issues.find((i) => i.level === "error")?.message ?? "Does not validate" });
@@ -95,7 +105,8 @@ export async function readListings(client: PublicClient, dep: Deployment, reg: R
   }
   for (const x of listings) x.forks = listings.filter((y) => y.forkOf === x.id).length;
   listings.sort((a, b) => b.id - a.id);
-  return { listings, hidden };
+  sealed.sort((a, b) => b.id - a.id);
+  return { listings, hidden, sealed };
 }
 
 /** Publish a workflow. The amount is kept as the author's example; whoever opens it sets their own. */
@@ -103,6 +114,12 @@ export function publishWorkflowTx(dep: Deployment, spec: WorkflowSpec, forkOf = 
   if (!dep.registry) throw new Error("Netrona Registry is not deployed on this network.");
   const clean: WorkflowSpec = { ...spec, meta: { ...spec.meta, author: undefined } };
   return { to: dep.registry, data: encodeFunctionData({ abi: netronaRegistryAbi, functionName: "publishWorkflow", args: [JSON.stringify(clean), BigInt(forkOf)] }), value: 0n };
+}
+
+/** Publish the stub of a sealed workflow. */
+export function publishSealedTx(dep: Deployment, stub: { spec: string; hash: Hex }): TxRequest {
+  if (!dep.registry) throw new Error("Netrona Registry is not deployed on this network.");
+  return { to: dep.registry, data: encodeFunctionData({ abi: netronaRegistryAbi, functionName: "publishWorkflow", args: [JSON.stringify({ spec: stub.spec, hash: stub.hash }), 0n] }), value: 0n };
 }
 
 export function withdrawWorkflowTx(dep: Deployment, id: number): TxRequest {

@@ -24,6 +24,7 @@ export function devWallet(): WalletInfo | null {
         const t = (params as any[])[0];
         return wc.sendTransaction({ to: t.to, data: t.data, value: t.value ? BigInt(t.value) : 0n, chain: robinhood });
       }
+      if (method === "personal_sign") return account.signMessage({ message: { raw: (params as [`0x${string}`])[0] } });
       throw new Error(`dev wallet: ${method} not supported`);
     },
   };

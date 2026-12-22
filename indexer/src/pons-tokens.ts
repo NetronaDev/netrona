@@ -7,13 +7,14 @@
  *   1. Its pool is on a Pons hook Netrona checked (gen3 ADDR.PONS_HOOK or v2 ADDR.PONS_V2_HOOK) and registered there
  *      (`launches(poolId).registered`), with the token as the pool's memecoin.
  *   2. It is the platform token (project.config.json `platformTokenCA`) or a PARTNERS token (any quote ETH, USDG or
- *      ORBIO), or its quote token is ORBIO.
+ *      ORBIO), or its quote token is ORBIO, or at least 5,000,000 NTR is locked for it in NetronaLock (`activated`,
+ *      quote ETH, USDG or ORBIO). A coin whose lock drops below that leaves the list on the next run.
  *   3. Its runtime code is the PonsV2LauncherToken template (ORBIO's code, Sourcify exact_match), byte for byte except
  *      the constructor-set addresses and the compiler metadata: a plain ERC-20 with burn, no owner, no tax.
  *   4. 18 decimals, a plain symbol that reads like no link and copies no listed token or stock ticker.
  *   5. Selling 0.1% of its supply into the pool returns at least MIN_EXIT_USD (V4Quoter, priced through Uniswap V3
  *      against USDG). The platform token only needs a working quote.
- * At most MAX_TOKENS, platform token first, then partners, then largest exit.
+ * At most MAX_TOKENS, platform token first, then partners, then activated coins, then largest exit.
  *
  *   RPC_URLS=http://127.0.0.1:8546 pnpm --filter @netrona/indexer pons
  */
@@ -21,7 +22,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { decodeAbiParameters, getAddress, keccak256, parseAbi, toHex, type Address, type Hex } from "viem";
-import { ADDR, CHAIN_ID, CORE_TOKENS, IS_TESTNET, LINKY, createNetronaClient, ponsHookAbi, ponsV2HookAbi, v4QuoterAbi } from "@netrona/sdk";
+import { ADDR, CHAIN_ID, COIN_LOCK_NTR, CORE_TOKENS, IS_TESTNET, LINKY, checkPonsCoin, createNetronaClient, isPonsTemplate, parseNtrContracts, ponsHookAbi, ponsV2HookAbi, readLockedSubjects, v4QuoterAbi } from "@netrona/sdk";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const OUT = resolve(here, `../../sdk/data/pons-tokens.${CHAIN_ID}.json`);
@@ -49,26 +50,12 @@ const PARTNERS: Record<string, string> = {
 const USD_POOL: Record<string, Address> = {
   [ORBIO.toLowerCase()]: getAddress("0x75Ee717303F5212CC1bE3C52ea21f7128954902e"),
 };
-/** Byte ranges of the token template that hold constructor-set addresses, then the compiler metadata from TAIL on. */
-const MASK: Array<[number, number]> = [[391, 410], [541, 560], [1106, 1125], [1369, 1388]];
-const TAIL = 3205;
-
 const INIT = keccak256(toHex("Initialize(bytes32,address,address,uint24,int24,address,uint160,int24)"));
 const erc20 = parseAbi(["function symbol() view returns (string)", "function name() view returns (string)", "function decimals() view returns (uint8)", "function totalSupply() view returns (uint256)"]);
 const v3 = parseAbi(["function slot0() view returns (uint160 sqrtPriceX96, int24, uint16, uint16, uint16, uint8, bool)", "function token0() view returns (address)"]);
 const urls = (process.env.RPC_URLS ?? "").split(",").map((s) => s.trim()).filter(Boolean);
 const client = createNetronaClient(urls, { patient: true });
 const pad = (a: string) => `0x${a.slice(2).toLowerCase().padStart(64, "0")}` as Hex;
-
-function sameTemplate(code: Hex, template: Hex): boolean {
-  if (code.length !== template.length) return false;
-  const masked = (i: number) => i >= TAIL || MASK.some(([a, b]) => i >= a && i <= b);
-  for (let i = 0; i < (code.length - 2) / 2; i++) {
-    if (masked(i)) continue;
-    if (code.slice(2 + i * 2, 4 + i * 2).toLowerCase() !== template.slice(2 + i * 2, 4 + i * 2).toLowerCase()) return false;
-  }
-  return true;
-}
 
 /** USDG per one whole quote token, from a Uniswap V3 pool against USDG (6 decimals). */
 async function usdPerToken(token: Address, decimals: number): Promise<number> {
@@ -139,7 +126,7 @@ async function main() {
     if (partner && !(quoteToken.toLowerCase() in usdOf)) { reject("partner quote is not ETH, USDG or ORBIO"); continue; }
     if (!isPlatform && !partner && quoteToken.toLowerCase() !== ORBIO.toLowerCase()) { reject("quote is not ORBIO"); continue; }
     const code = await client.getCode({ address: token });
-    if (!code || !sameTemplate(code, template)) { reject("code is not the Pons token template"); continue; }
+    if (!isPonsTemplate(code, template)) { reject("code is not the Pons token template"); continue; }
     const [symbol, name, decimals, supply] = await Promise.all(["symbol", "name", "decimals", "totalSupply"].map((fn) => client.readContract({ address: token, abi: erc20, functionName: fn as any }))) as [string, string, number, bigint];
     if (Number(decimals) !== 18) { reject("decimals are not 18"); continue; }
     if (!/^[A-Za-z0-9]{2,12}$/.test(symbol) || LINKY.test(symbol) || LINKY.test(name)) { reject("symbol or name not plain"); continue; }
@@ -160,7 +147,16 @@ async function main() {
     rows.push({ address: token, symbol, name: name.slice(0, 48), decimals: 18, quote: getAddress(quoteToken), hook: gen, poolId: id, platform: isPlatform || undefined, partner, exitUsd: Math.round(exitUsd * 100) / 100 });
     if (rows.length % 5 === 0) console.log(`${rows.length} tokens so far`);
   }
-  rows.sort((a, b) => (b.platform ? 1 : 0) - (a.platform ? 1 : 0) || (b.partner ? 1 : 0) - (a.partner ? 1 : 0) || b.exitUsd - a.exitUsd);
+  // coins with enough NTR locked for them pass the same checks, whatever their quote token
+  const deployment = JSON.parse(await readFile(process.env.NETRONA_DEPLOYMENT_FILE || resolve(here, `../../sdk/data/deployment.${CHAIN_ID}.json`), "utf8"));
+  for (const { subject } of await readLockedSubjects(client, parseNtrContracts(deployment), COIN_LOCK_NTR)) {
+    if (rows.some((r) => String(r.address).toLowerCase() === subject.toLowerCase())) continue;
+    const r = await checkPonsCoin(client, subject);
+    if (r.ok) rows.push({ ...r.coin, activated: true });
+    else reject(`activated: ${r.reason}`);
+  }
+  const rank = (r: Record<string, unknown>) => (r.platform ? 3 : r.partner ? 2 : r.activated ? 1 : 0);
+  rows.sort((a, b) => rank(b) - rank(a) || b.exitUsd - a.exitUsd);
   const tokens = rows.slice(0, MAX_TOKENS);
   const head = await client.getBlockNumber();
   const out = {

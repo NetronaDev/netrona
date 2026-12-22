@@ -3,11 +3,12 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { cancelRuleTxs, decodeShare, fromShareLink, explorerAddress, explorerTx, runRuleTx, type Rule, type WorkflowSpec } from "@netrona/sdk";
+import { cancelRuleTxs, decodeShare, fromShareLink, explorerAddress, explorerTx, openBudget, runRuleTx, type Rule, type WorkflowSpec } from "@netrona/sdk";
 import { useWallet } from "./wallet";
 import { ConnectButton } from "./connect";
 import { TxList, useTxRunner, type RunTx } from "./tx-runner";
 import { loadSaved } from "./composer/model";
+import { OrderForm, type OrderKind, type OrderRequest, type OrderToken, type OrderVault } from "./ntr/order-form";
 import { amount, short } from "@/lib/format";
 
 type Tok = { address: string; symbol: string; decimals: number };
@@ -26,6 +27,9 @@ type Prepared = {
   error?: { message: string };
 };
 
+type Slots = { held: string | null; count: number; waiting: number[] };
+const KINDS: Array<[OrderKind | "plan", string]> = [["buy", "Buy lower"], ["sell", "Sell higher"], ["repeat", "Buy regularly"], ["plan", "Saved plan"]];
+
 const UNITS = { minutes: 60, hours: 3600, days: 86_400 } as const;
 const field = "mt-1 block h-9 w-full rounded-md border border-line bg-bg px-2.5 text-[14px] text-text";
 
@@ -38,7 +42,7 @@ function when(ts: number, now: number): string {
 }
 const every = (s: number) => (s % 86_400 === 0 ? `${s / 86_400} day${s === 86_400 ? "" : "s"}` : s % 3600 === 0 ? `${s / 3600} h` : `${Math.round(s / 60)} min`);
 
-export function AutomationView({ tokens, automation }: { tokens: Tok[]; automation: string }) {
+export function AutomationView({ tokens, automation, orders }: { tokens: Tok[]; automation: string; orders: { usdg: string; tokens: OrderToken[]; vaults: OrderVault[] } | null }) {
   const params = useSearchParams();
   const { account } = useWallet();
   const tok = useCallback((a: string | null) => (a ? tokens.find((t) => t.address.toLowerCase() === a.toLowerCase()) : undefined), [tokens]);
@@ -50,6 +54,7 @@ export function AutomationView({ tokens, automation }: { tokens: Tok[]; automati
   // ------------------------------------------------------------ your rules
   const [rules, setRules] = useState<RuleJson[] | null>(null);
   const [now, setNow] = useState(() => Math.floor(Date.now() / 1000));
+  const [slots, setSlots] = useState<Slots | null>(null);
   const [rulesErr, setRulesErr] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
   const runner = useTxRunner();
@@ -64,6 +69,7 @@ export function AutomationView({ tokens, automation }: { tokens: Tok[]; automati
         if (!r.ok) throw new Error(j?.error?.message ?? "Rules could not be read.");
         if (live) {
           setRules(j.rules);
+          setSlots(j.slots ?? null);
           setNow(j.now);
         }
       })
@@ -105,9 +111,16 @@ export function AutomationView({ tokens, automation }: { tokens: Tok[]; automati
   const [prep, setPrep] = useState<Prepared | null>(null);
   const [preparing, setPreparing] = useState(false);
   const creator = useTxRunner();
+  // a plan handed over from the composer opens its own form, otherwise orders come first
+  const [kind, setKind] = useState<OrderKind | "plan">(orders && !fromLink ? "buy" : "plan");
+  const pickKind = (k: OrderKind | "plan") => {
+    setKind(k);
+    setPrep(null);
+    creator.reset();
+  };
 
-  const prepare = async () => {
-    if (!wf || !account) return;
+  const prepare = async (request: OrderRequest | null) => {
+    if (!request || !account) return;
     setPreparing(true);
     setPrep(null);
     creator.reset();
@@ -115,7 +128,7 @@ export function AutomationView({ tokens, automation }: { tokens: Tok[]; automati
       const r = await fetch("/api/v1/automation/prepare", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ workflow: wf, user: account, runs, intervalMinutes: (gap * UNITS[unit]) / 60, expiryDays: days, floorBps: Math.round(floorPct * 100) }),
+        body: JSON.stringify({ ...request, user: account }),
       });
       setPrep(await r.json());
     } catch {
@@ -130,7 +143,16 @@ export function AutomationView({ tokens, automation }: { tokens: Tok[]; automati
   return (
     <div className="grid gap-8 lg:grid-cols-[1fr_420px]">
       <section>
-        <h2 className="display mb-4 text-[28px]">Your rules</h2>
+        <h2 className="display mb-4 text-[28px]">{orders ? "Your orders and rules" : "Your rules"}</h2>
+        {orders && account && slots && (
+          <p className="mb-4 text-[14px] text-text-2">
+            Netrona&apos;s keeper runs <span className="num text-text">{slots.count}</span> open order{slots.count === 1 ? "" : "s"} for this wallet, oldest first.{" "}
+            <Link href="/ntr" className="text-accent hover:text-accent-ink">
+              Each 200,000 NTR you hold adds one
+            </Link>
+            .
+          </p>
+        )}
         {!account ? (
           <div className="rounded-xl border border-line bg-card p-6 text-[14px] text-text-2">
             <p className="mb-3">Connect a wallet to see and manage your rules.</p>
@@ -151,7 +173,9 @@ export function AutomationView({ tokens, automation }: { tokens: Tok[]; automati
           <ul className="space-y-3">
             {rules.map((r) => {
               const due = r.active && r.runs < r.maxRuns && now >= r.dueAt && now <= r.expiry;
-              const status = !r.active ? (r.runs >= r.maxRuns ? "Finished" : "Cancelled") : now > r.expiry ? "Expired" : due ? "Due now" : `Next run ${when(r.dueAt, now)}`;
+              const waiting = due && !!slots?.waiting.includes(r.id);
+              const watching = due && !waiting && r.maxRuns === 1 && r.minOutPerRun !== "0";
+              const status = waiting ? "Waiting for a slot" : watching ? "Open, watching the price" : !r.active ? (r.runs >= r.maxRuns ? "Finished" : "Cancelled") : now > r.expiry ? "Expired" : due ? "Due now" : `Next run ${when(r.dueAt, now)}`;
               return (
                 <li key={r.id} className="rounded-xl border border-line bg-card p-5">
                   <div className="flex flex-wrap items-start justify-between gap-3">
@@ -205,11 +229,11 @@ export function AutomationView({ tokens, automation }: { tokens: Tok[]; automati
                       <button
                         disabled={runner.running}
                         onClick={async () => {
-                          if (await runner.run(cancelRuleTxs(dep, { id: r.id, tokenIn: r.tokenIn as never }))) setTick((t) => t + 1);
+                          if (await runner.run(cancelRuleTxs(dep, { id: r.id, tokenIn: r.tokenIn as never }, openBudget(rules as never, r.tokenIn, now, r.id)))) setTick((t) => t + 1);
                         }}
                         className="h-8 rounded-md border border-line-strong px-3 text-[13px] text-text-2 hover:text-text disabled:opacity-50"
                       >
-                        Cancel and clear the allowance
+                        {openBudget(rules as never, r.tokenIn, now, r.id) > 0n ? "Cancel and lower the allowance" : "Cancel and clear the allowance"}
                       </button>
                     </div>
                   )}
@@ -229,7 +253,28 @@ export function AutomationView({ tokens, automation }: { tokens: Tok[]; automati
       </section>
 
       <section className="rounded-2xl border border-line bg-card p-5">
-        <h2 className="display mb-1 text-[24px]">New rule</h2>
+        <h2 className="display mb-1 text-[24px]">{orders ? "New order" : "New rule"}</h2>
+        {orders && (
+          <div className="mt-3 grid grid-cols-2 gap-1" role="group" aria-label="Kind of order">
+            {KINDS.map(([k, label]) => (
+              <button key={k} type="button" onClick={() => pickKind(k)} aria-pressed={kind === k} className={`min-h-9 rounded-md border px-2 text-[13px] transition-colors ${kind === k ? "border-accent bg-accent-tint text-accent-ink" : "border-line text-text-2 hover:bg-raised"}`}>
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
+        {orders && kind !== "plan" && (
+          <>
+            <OrderForm key={kind} kind={kind} tokens={orders.tokens} vaults={orders.vaults} usdg={orders.usdg} busy={preparing} ready={!!account} onQuote={(r) => void prepare(r)} />
+            {!account && (
+              <div className="mt-4">
+                <ConnectButton />
+              </div>
+            )}
+          </>
+        )}
+        {kind === "plan" && (
+        <div className={orders ? "mt-5" : ""}>
         <p className="text-[13px] text-text-2">
           Pick a workflow from the{" "}
           <Link href="/composer" className="text-accent hover:text-accent-ink">
@@ -283,13 +328,15 @@ export function AutomationView({ tokens, automation }: { tokens: Tok[]; automati
         </label>
         <div className="mt-4">
           {account ? (
-            <button onClick={prepare} disabled={!wf || preparing} className="h-9 w-full rounded-lg bg-ink text-[14px] font-medium text-ink-text hover:bg-ink-3 disabled:opacity-50">
+            <button onClick={() => void prepare(wf && { workflow: wf, runs, intervalMinutes: (gap * UNITS[unit]) / 60, expiryDays: days, floorBps: Math.round(floorPct * 100) })} disabled={!wf || preparing} className="h-9 w-full rounded-lg bg-ink text-[14px] font-medium text-ink-text hover:bg-ink-3 disabled:opacity-50">
               {preparing ? "Quoting the route…" : "Quote the rule"}
             </button>
           ) : (
             <ConnectButton />
           )}
         </div>
+        </div>
+        )}
 
         {prep && !prep.ok && (
           <ul className="mt-3 space-y-1 text-[13px] text-down">
@@ -325,6 +372,7 @@ export function AutomationView({ tokens, automation }: { tokens: Tok[]; automati
                 {prep.rule.runs > 1 ? `, every ${every(prep.rule.intervalSeconds)}` : ""}, until {new Date(prep.rule.expiry * 1000).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
               </dd>
             </dl>
+            {BigInt(prep.rule.minOutPerRun) > BigInt(prep.rule.quotedOutPerRun) && <p className="mt-3 text-[12.5px] text-text-2">The order opens once you sign and waits for that minimum.</p>}
             {prep.warnings?.map((w, i) => (
               <p key={i} className="mt-2 text-[12px] text-warn">
                 {w}

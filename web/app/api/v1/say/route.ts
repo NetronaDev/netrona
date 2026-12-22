@@ -1,11 +1,15 @@
-import { SAY_MAX_CHARS, draftToWorkflow, encodeShare, redactPlan, sayCatalog } from "@netrona/sdk";
+import { SAY_MAX_CHARS, draftToWorkflow, encodeShare, redactPlan, sayCatalog, sayPerDay } from "@netrona/sdk";
 import { apiError, getRegistry, json } from "@/lib/server/data";
 import { clientIp, featureOff, originOk, rateLimit } from "@/lib/server/features";
 import { askForDraft, sayKeySet } from "@/lib/server/say";
+import { heldBy, walletOf } from "@/lib/server/ntr";
 import { flags } from "@/lib/config";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
+
+/** Drafts per day over all visitors, so the bill for the drafting model has a ceiling whatever anyone holds. */
+const DAILY_MAX = Number(process.env.SAY_DAILY_MAX) || 1_000;
 
 /** GET: is the feature usable here (flag on and a key set)? */
 export async function GET() {
@@ -26,8 +30,11 @@ export async function POST(req: Request) {
   if (!originOk(req)) return apiError(403, "forbidden", "Plans can only be sent from this site.");
   const limit = rateLimit(`say:${clientIp(req)}`, 6, 60_000);
   if (!limit.ok) return apiError(429, "rate_limited", `Too many plans. Try again in ${limit.retryAfter}s.`);
-  const day = rateLimit(`say-day:${clientIp(req)}`, 60, 86_400_000);
-  if (!day.ok) return apiError(429, "rate_limited", "Daily limit reached. Try again tomorrow.");
+  // per wallet with an access key (its NTR raises the limit), else per IP address
+  const wallet = walletOf(req);
+  const perDay = sayPerDay(wallet ? await heldBy(wallet) : null);
+  const day = rateLimit(`say-day:${wallet ?? clientIp(req)}`, perDay, 86_400_000);
+  if (!day.ok) return apiError(429, "rate_limited", `${perDay} drafts used today. The next ones open tomorrow, and the composer is always open.`);
 
   let body: { text?: unknown };
   try {
@@ -43,6 +50,7 @@ export async function POST(req: Request) {
   const { text } = redactPlan(body.text, cat);
   if (text.length < 4) return apiError(400, "bad_text", "Write a plan in words, for example: put 100 USDG in the best USDG vault.");
 
+  if (!rateLimit("say-all", DAILY_MAX, 86_400_000).ok) return apiError(429, "busy", "Drafting is fully booked today. Build this plan in the composer.");
   const call = await askForDraft(text, cat);
   if (!call.ok) {
     if (call.reason === "refused") return json({ ok: false, issues: [], note: "That plan cannot be built here." }, { status: 422 });

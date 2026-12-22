@@ -2,11 +2,12 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CORE_TOKENS } from "@netrona/sdk";
+import { ADDR, CORE_TOKENS, isCuratedVault } from "@netrona/sdk";
 import { ComingSoon, PageHeader } from "@/components/ui";
 import { AutomationView } from "@/components/automation-view";
 import { flags } from "@/lib/config";
 import { deployment, getRegistry } from "@/lib/server/data";
+import { ntrToken } from "@/lib/server/ntr";
 
 export const metadata: Metadata = { title: "Automation" };
 
@@ -21,20 +22,30 @@ export default async function Automation() {
     ...CORE_TOKENS.map((t) => ({ address: t.address, symbol: t.symbol, decimals: t.decimals })),
     ...registry.markets.filter((m) => m.kind === "erc4626-vault" && m.address).map((m) => ({ address: m.address!, symbol: `${m.symbol ?? "vault"} shares`, decimals: m.decimals ?? 18 })),
   ];
+  // orders: every listed token by name, and the curated vaults a sale can end in
+  const orders = ntrToken()
+    ? {
+        usdg: ADDR.USDG,
+        tokens: CORE_TOKENS.filter((t) => t.kind !== "wrapped").map((t) => ({ address: t.address, symbol: t.symbol, name: t.kind === "native" ? "Ethereum" : t.name })),
+        vaults: registry.markets.filter((m) => m.kind === "erc4626-vault" && m.address && isCuratedVault(m.address) && m.tokens[0]).map((m) => ({ address: m.address!, name: m.name ?? m.symbol ?? "Vault", asset: m.tokens[0]! })),
+      }
+    : null;
   return (
     <div className="mx-auto max-w-[1280px] px-4 py-12 sm:px-6">
       <PageHeader
         eyebrow="Automation layer"
-        title="Workflows that run themselves"
+        title={orders ? "Orders and rules that run themselves" : "Workflows that run themselves"}
         lede={
-          live
+          live && orders
+            ? "Buy lower, sell higher, buy on a schedule. Each order is one NetronaAutomation rule: a fixed route, an exact budget, an end date and a minimum output the contract enforces on every run."
+            : live
             ? "Turn a workflow into a rule: the same route on a schedule, with a budget, an end date and a minimum output per run. Cancel it any time."
             : "Conditions, monitors and notifications already live in the workflow spec. You can add them in the composer and save them with a workflow today."
         }
       />
       {live ? (
         <Suspense fallback={<div className="skeleton h-64" />}>
-          <AutomationView tokens={tokens} automation={dep!.automation!} />
+          <AutomationView tokens={tokens} automation={dep!.automation!} orders={orders} />
         </Suspense>
       ) : (
         <>

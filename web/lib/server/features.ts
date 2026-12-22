@@ -11,18 +11,21 @@ import { apiError } from "./data";
 /** Feature contract addresses (deployment file, or NETRONA_DEPLOYMENT_FILE on a local fork). */
 let fc: FeatureContracts | undefined;
 export function featureContracts(): FeatureContracts {
-  if (fc) return fc;
+  fc ??= parseFeatureContracts(deploymentFile());
+  return fc;
+}
+
+/** The raw deployment file every contract list is parsed from. */
+export function deploymentFile(): unknown {
   const f = process.env.NETRONA_DEPLOYMENT_FILE;
   if (f && existsSync(f)) {
     try {
-      fc = parseFeatureContracts(JSON.parse(readFileSync(f, "utf8")));
-      return fc;
+      return JSON.parse(readFileSync(f, "utf8"));
     } catch {
       /* fall back to the bundled file */
     }
   }
-  fc = parseFeatureContracts(IS_TESTNET ? testnetDeployment : mainnetDeployment);
-  return fc;
+  return IS_TESTNET ? testnetDeployment : mainnetDeployment;
 }
 
 export const history = (): History => (IS_TESTNET ? testnetHistory : mainnetHistory) as unknown as History;

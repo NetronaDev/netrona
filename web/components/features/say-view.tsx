@@ -4,6 +4,8 @@ import { useState } from "react";
 import Link from "next/link";
 import type { WorkflowSpec } from "@netrona/sdk";
 import { Arrow } from "@/components/brand";
+import { keyHeader, useAccessKey } from "@/components/ntr/access-key";
+import { flags } from "@/lib/config";
 import { WorkflowSteps } from "./workflow-steps";
 
 type Result = { ok: boolean; workflow?: WorkflowSpec; issues?: Array<{ level: string; message: string }>; note?: string; composer?: string; error?: { message: string } };
@@ -14,12 +16,13 @@ export function SayView({ maxChars, available }: { maxChars: number; available: 
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [res, setRes] = useState<Result | null>(null);
+  const access = useAccessKey();
 
   async function send() {
     setBusy(true);
     setRes(null);
     try {
-      const r = await fetch("/api/v1/say", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text }) });
+      const r = await fetch("/api/v1/say", { method: "POST", headers: { "content-type": "application/json", ...(flags.ntr ? keyHeader() : {}) }, body: JSON.stringify({ text }) });
       setRes((await r.json()) as Result);
     } catch {
       setRes({ ok: false, error: { message: "The request did not reach Netrona. Check your connection and try again." } });
@@ -74,6 +77,14 @@ export function SayView({ maxChars, available }: { maxChars: number; available: 
         <button type="button" onClick={send} disabled={busy || text.trim().length < 4} className="btn btn-primary mt-6 w-full sm:w-auto">
           {busy ? "Building…" : "Build the workflow"}
         </button>
+        {flags.ntr && !access.key && (
+          <p className="mt-4 text-[13px] text-text-3">
+            Holding NTR opens more drafts a day.{" "}
+            <Link href="/ntr#key" className="text-accent hover:text-accent-ink">
+              Sign in with your wallet
+            </Link>
+          </p>
+        )}
       </div>
 
       <div className="rounded-2xl border border-line bg-card p-6 sm:p-7" aria-live="polite">

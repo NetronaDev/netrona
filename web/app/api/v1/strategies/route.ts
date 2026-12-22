@@ -1,8 +1,9 @@
 import { getAddress, isAddress } from "viem";
-import { STRATEGY_MAX_FEE_BPS, coreToken, createStrategyTx, followTxs, leaveTx, readListings, readStrategies, strategyCandidates, strategyShape } from "@netrona/sdk";
+import { STRATEGY_MAX_FEE_BPS, coreToken, readLocks, createStrategyTx, followTxs, leaveTx, readListings, readStrategies, strategyCandidates, strategyShape } from "@netrona/sdk";
 import { apiError, deployment, getRegistry, json, shared } from "@/lib/server/data";
 import { rpc } from "@/lib/server/rpc";
 import { featureContracts, featureOff, originOk, parseAmount, readBody } from "@/lib/server/features";
+import { ntrContracts, ntrToken } from "@/lib/server/ntr";
 import { flags } from "@/lib/config";
 
 export const runtime = "nodejs";
@@ -29,7 +30,10 @@ export async function GET() {
     const candidates = strategyCandidates(listings, reg)
       .filter((c) => !taken.has(c.listing.id))
       .map((c) => ({ id: c.listing.id, author: c.listing.author, name: c.listing.spec.name, shape: c.shape }));
-    return json({ deployed: Boolean(fc.strategyFactory), factory: fc.strategyFactory ?? null, maxFeeBps: STRATEGY_MAX_FEE_BPS, vaults, candidates }, { cache: "short" });
+    // what each author has locked behind their own vault, in NTR
+    const nc = ntrToken() ? ntrContracts() : null;
+    const bonds = nc?.ntrLock ? await shared("strategy-bonds", 15_000, async () => Object.fromEntries((await readLocks(rpc(), nc, vaults.map((v) => ({ subject: v.vault, account: v.creator })))).map((l, i) => [vaults[i]!.vault, l.active]))) : null;
+    return json({ bonds, deployed: Boolean(fc.strategyFactory), factory: fc.strategyFactory ?? null, maxFeeBps: STRATEGY_MAX_FEE_BPS, vaults, candidates }, { cache: "short" });
   } catch (e) {
     console.error("[strategies]", (e as Error).message);
     return apiError(503, "chain_unavailable", "Strategy vaults could not be read from the chain. Try again shortly.");

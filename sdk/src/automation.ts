@@ -79,15 +79,25 @@ export function ruleStepsFromPlan(plan: ExecutionPlan, dep: Deployment): RouterS
   });
 }
 
-/** Approval for the exact budget (amount per run times runs), then the rule itself. */
-export function createRuleTxs(dep: Deployment, steps: RouterStep[], r: RuleInput, currentAllowance: bigint): Array<TxRequest & { label: string; kind: "approval" | "action" }> {
+/**
+ * What the open rules of one owner may still spend of a token. One allowance covers all of them, so creating or
+ * cancelling a rule sets it to exactly this sum and never touches the budget of another rule.
+ */
+export function openBudget(rules: ReadonlyArray<Pick<Rule, "id" | "tokenIn" | "active" | "runs" | "maxRuns" | "expiry" | "amountPerRun">>, tokenIn: string, nowSeconds: number, exceptId?: number): bigint {
+  return rules
+    .filter((r) => r.id !== exceptId && r.active && r.runs < r.maxRuns && nowSeconds <= r.expiry && r.tokenIn.toLowerCase() === tokenIn.toLowerCase())
+    .reduce((sum, r) => sum + BigInt(r.amountPerRun) * BigInt(r.maxRuns - r.runs), 0n);
+}
+
+/** Approval for the exact budget (amount per run times runs, plus what the owner's other open rules still need), then the rule itself. */
+export function createRuleTxs(dep: Deployment, steps: RouterStep[], r: RuleInput, currentAllowance: bigint, otherBudget = 0n): Array<TxRequest & { label: string; kind: "approval" | "action" }> {
   if (!dep.automation) throw new Error("Netrona Automation is not deployed on this network.");
   if (!steps.length) throw new Error("The rule needs a route.");
   const tokenIn = steps[0]!.tokenIn;
-  const budget = r.amountPerRun * BigInt(r.maxRuns);
+  const budget = r.amountPerRun * BigInt(r.maxRuns) + otherBudget;
   const txs: Array<TxRequest & { label: string; kind: "approval" | "action" }> = [];
   if (currentAllowance !== budget) {
-    txs.push({ kind: "approval", label: "Approve the exact budget for Netrona Automation", to: tokenIn, data: encodeFunctionData({ abi: erc20Abi, functionName: "approve", args: [dep.automation, budget] }), value: 0n });
+    txs.push({ kind: "approval", label: otherBudget > 0n ? "Approve the exact budget of all your open orders" : "Approve the exact budget for Netrona Automation", to: tokenIn, data: encodeFunctionData({ abi: erc20Abi, functionName: "approve", args: [dep.automation, budget] }), value: 0n });
   }
   txs.push({
     kind: "action",
@@ -120,12 +130,12 @@ export function runRuleTx(dep: Deployment, rule: Pick<Rule, "id" | "steps">): Tx
   return { to: dep.automation, data: encodeFunctionData({ abi: netronaAutomationAbi, functionName: "run", args: [BigInt(rule.id), rule.steps] }), value: 0n };
 }
 
-/** Cancel, then set the allowance back to zero so no budget stays approved. */
-export function cancelRuleTxs(dep: Deployment, rule: Pick<Rule, "id" | "tokenIn">): Array<TxRequest & { label: string }> {
+/** Cancel, then set the allowance to what the owner's other open rules still need: zero when there are none. */
+export function cancelRuleTxs(dep: Deployment, rule: Pick<Rule, "id" | "tokenIn">, otherBudget = 0n): Array<TxRequest & { label: string }> {
   if (!dep.automation) throw new Error("Netrona Automation is not deployed on this network.");
   return [
     { label: "Cancel the rule", to: dep.automation, data: encodeFunctionData({ abi: netronaAutomationAbi, functionName: "cancelRule", args: [BigInt(rule.id)] }), value: 0n },
-    { label: "Set the Netrona Automation allowance back to zero", to: rule.tokenIn, data: encodeFunctionData({ abi: erc20Abi, functionName: "approve", args: [dep.automation, 0n] }), value: 0n },
+    { label: otherBudget > 0n ? "Lower the allowance to your other open orders" : "Set the Netrona Automation allowance back to zero", to: rule.tokenIn, data: encodeFunctionData({ abi: erc20Abi, functionName: "approve", args: [dep.automation, otherBudget] }), value: 0n },
   ];
 }
 

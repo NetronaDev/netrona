@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { Address } from "viem";
-import { CURATED_VAULTS, coreToken, erc20Abi, explorerAddress } from "@netrona/sdk";
+import Link from "next/link";
+import { parseUnits, type Address } from "viem";
+import { CURATED_VAULTS, coreToken, erc20Abi, explorerAddress, lockTxs } from "@netrona/sdk";
 import { browserClient, useWallet } from "@/components/wallet";
 import { ConnectButton } from "@/components/connect";
 import { TxList, useTxRunner, type RunTx } from "@/components/tx-runner";
-import { amount, pct, short } from "@/lib/format";
+import { amount, ntr, pct, short } from "@/lib/format";
 
 type Vault = { vault: string; workflowId: number; creator: string; asset: string; targets: string[]; weights: number[]; feeBps: number; maxFeeBps: number; totalAssets: string; totalSupply: string; sharePrice: string; decimals: number };
 type Candidate = { id: number; author: string; name: string; shape: { ok: boolean; reason?: string; targets?: string[]; weights?: number[] } };
@@ -19,11 +20,12 @@ async function prepare(body: Record<string, unknown>): Promise<{ ok: boolean; tx
   return r.json();
 }
 
-export function StrategiesView({ maxFeeBps }: { maxFeeBps: number }) {
+export function StrategiesView({ maxFeeBps, bond }: { maxFeeBps: number; bond: { ntr: Address; ntrLock: Address } | null }) {
   const { account } = useWallet();
   const runner = useTxRunner();
   const [vaults, setVaults] = useState<Vault[] | null>(null);
   const [cands, setCands] = useState<Candidate[]>([]);
+  const [bonds, setBonds] = useState<Record<string, string>>({});
   const [held, setHeld] = useState<Record<string, bigint>>({});
   const [err, setErr] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
@@ -32,13 +34,15 @@ export function StrategiesView({ maxFeeBps }: { maxFeeBps: number }) {
 
   useEffect(() => {
     let live = true;
-    fetch("/api/v1/strategies")
+    // the response allows stale-while-revalidate, and a reload after a transaction must not show the one before it
+    fetch("/api/v1/strategies", { cache: "no-store" })
       .then(async (r) => {
         const j = await r.json();
         if (!r.ok) throw new Error(j?.error?.message ?? "Strategy vaults could not be read.");
         if (live) {
           setVaults(j.vaults);
           setCands(j.candidates);
+          setBonds(j.bonds ?? {});
           setErr(null);
         }
       })
@@ -111,6 +115,31 @@ export function StrategiesView({ maxFeeBps }: { maxFeeBps: number }) {
                   </li>
                 ))}
               </ul>
+              {bond && BigInt(bonds[v.vault] ?? "0") > 0n && (
+                <p className="mt-3 border-t border-line pt-3 text-[13px] text-text-2">
+                  The author has <span className="num text-text">{ntr(bonds[v.vault]!)}</span> locked behind this vault, with a 7 day notice to leave.
+                </p>
+              )}
+              {bond && account?.toLowerCase() === v.creator.toLowerCase() && (
+                <form
+                  className="mt-3 flex flex-wrap items-center gap-2 border-t border-line pt-3"
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    if (await runner.run(lockTxs(bond, v.vault as Address, parseUnits(inputs[`bond-${key}`]!, 18)))) {
+                      setTick((t) => t + 1);
+                      setTimeout(() => setTick((t) => t + 1), 16_000); // the server's bond figures are up to 15 seconds old
+                    }
+                  }}
+                >
+                  <input className={`${field} max-w-[9rem]`} inputMode="decimal" placeholder="NTR" aria-label="NTR to lock behind your vault" value={inputs[`bond-${key}`] ?? ""} onChange={(e) => setInputs((s) => ({ ...s, [`bond-${key}`]: e.target.value.replace(/[^0-9.]/g, "") }))} />
+                  <button type="submit" disabled={runner.running || !(Number(inputs[`bond-${key}`]) > 0)} className="btn btn-dark btn-sm">
+                    Lock as your bond
+                  </button>
+                  <Link href="/ntr#locks" className="text-[13px] text-accent hover:text-accent-ink">
+                    Your locks
+                  </Link>
+                </form>
+              )}
               <div className="mt-5">
                 {!account ? (
                   <ConnectButton />

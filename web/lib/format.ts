@@ -26,6 +26,9 @@ export function compact(raw: bigint | string, decimals: number): string {
   return Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: n < 1000 ? 2 : 1 }).format(n);
 }
 
+/** Whole NTR in words a page can use: 1,400,000 NTR. */
+export const ntr = (raw: bigint | string) => `${amount(raw, 18, 2)} NTR`;
+
 export const pct = (bps: number) => `${(bps / 100).toFixed(bps % 100 === 0 ? 0 : 2)}%`;
 
 /** Adapter action ids as words: "addLiquidity" reads "Add liquidity". */

@@ -1,5 +1,22 @@
-import { getAddress, isAddress } from "viem";
-import { PlanError, createRuleTxs, erc20Abi, planWorkflow, ruleStepsFromPlan, validateWorkflow } from "@netrona/sdk";
+import { encodeFunctionData, getAddress, isAddress, parseAbi } from "viem";
+import {
+  ADDR,
+  IS_TESTNET,
+  ORDER_MAX_DAYS,
+  ORDER_MAX_FLOOR_BPS,
+  PlanError,
+  createRuleTxs,
+  erc20Abi,
+  isNative,
+  openBudget,
+  orderMinUsd,
+  orderValueUsd,
+  planWorkflow,
+  readEthUsd,
+  readRules,
+  ruleStepsFromPlan,
+  validateWorkflow,
+} from "@netrona/sdk";
 import { apiError, deployment, json, protocolGraph, getRegistry } from "@/lib/server/data";
 import { rpc } from "@/lib/server/rpc";
 
@@ -12,14 +29,16 @@ type Body = {
   runs?: number;
   intervalMinutes?: number;
   expiryDays?: number;
-  /** price floor per run as a share of today's quote, in basis points (e.g. 9800 = 98%) */
+  /** minimum per run as a share of today's quote, in basis points: 9800 = 98%, 12500 waits for a price 20% lower to buy at */
   floorBps?: number;
 };
 
 /**
  * POST { workflow, user, runs, intervalMinutes, expiryDays, floorBps } -> the rule's fixed route, today's quote per
  * run, the floor that follows from it, and the transactions to sign (exact budget approval, then createRule).
- * The workflow's input amount is the amount per run. Nothing is signed or sent here.
+ * The workflow's input amount is the amount per run. Above 10000 floorBps the rule is a price order: one run, at most
+ * 30 days, and a route that ends in a token. Paying in Ethereum adds a wrap for what the wallet lacks in WETH.
+ * Nothing is signed or sent here.
  */
 export async function POST(req: Request) {
   const registry = await getRegistry();
@@ -39,7 +58,10 @@ export async function POST(req: Request) {
   if (!(runs >= 1 && runs <= 1_000)) return apiError(400, "bad_runs", "Runs must be between 1 and 1,000.");
   if (runs > 1 && interval < 60) return apiError(400, "bad_interval", "Leave at least one minute between runs.");
   if (!(days > 0 && days <= 365)) return apiError(400, "bad_expiry", "The rule must end within 365 days.");
-  if (!(floorBps >= 5_000 && floorBps <= 10_000)) return apiError(400, "bad_floor", "The floor must be between 50% and 100% of today's quote.");
+  const priced = floorBps > 10_000;
+  if (!(floorBps >= 5_000 && floorBps <= ORDER_MAX_FLOOR_BPS)) return apiError(400, "bad_floor", "The minimum must be between 50% and 1,000% of today's quote.");
+  if (priced && runs !== 1) return apiError(400, "bad_runs", "An order that waits for a price runs once.");
+  if (priced && days > ORDER_MAX_DAYS) return apiError(400, "bad_expiry", `An order that waits for a price lasts at most ${ORDER_MAX_DAYS} days.`);
 
   const v = validateWorkflow(b.workflow, registry, { automation: true });
   if (!v.ok || !v.spec) return json({ ok: false, issues: v.issues }, { status: 422 });
@@ -53,9 +75,27 @@ export async function POST(req: Request) {
     const quoted = br.terminal ? 0n : br.expectedFinal;
     const floor = br.terminal ? 0n : (quoted * BigInt(floorBps)) / 10_000n;
     const tokenIn = steps[0]!.tokenIn;
-    const allowance = await client.readContract({ address: tokenIn, abi: erc20Abi, functionName: "allowance", args: [user, dep.automation] });
+    if (priced && br.terminal) throw new PlanError("This route ends in a position without a token, so it has no price to wait for. End it in a token or an ERC-4626 vault.");
     const now = Math.floor(Date.now() / 1000);
-    const txs = createRuleTxs(dep, steps, { amountPerRun: br.amountIn, minOutPerRun: floor, maxRuns: runs, intervalSeconds: runs > 1 ? interval : 0, start: 0, expiry: now + Math.round(days * 86_400), unwrapEth: br.unwrapEth }, allowance);
+    const [allowance, balance, rules] = await Promise.all([
+      client.readContract({ address: tokenIn, abi: erc20Abi, functionName: "allowance", args: [user, dep.automation] }),
+      client.readContract({ address: tokenIn, abi: erc20Abi, functionName: "balanceOf", args: [user] }),
+      readRules(client, dep, user),
+    ]);
+    if (!IS_TESTNET) {
+      // the smallest run Netrona's keeper sends: below it the gas costs more than the run is worth
+      const usd = await orderValueUsd(client, { tokenIn, tokenOut: br.finalToken, amountPerRun: br.amountIn, minOutPerRun: floor }, await readEthUsd(client));
+      const min = orderMinUsd(br.finalToken);
+      if (usd === null) throw new PlanError("Start or end this rule in Ethereum, USDG or a curated vault.");
+      if (usd < min) throw new PlanError(`Each run needs to be worth at least ${min} USD. This one is worth ${usd.toFixed(2)} USD.`);
+    }
+    // one allowance and one balance serve all open rules on the same token
+    const other = openBudget(rules, tokenIn, now);
+    const short = other + br.amountIn * BigInt(runs) - balance;
+    const txs = createRuleTxs(dep, steps, { amountPerRun: br.amountIn, minOutPerRun: floor, maxRuns: runs, intervalSeconds: runs > 1 ? interval : 0, start: 0, expiry: now + Math.round(days * 86_400), unwrapEth: br.unwrapEth }, allowance, other);
+    if (isNative(spec.input.token) && short > 0n) {
+      txs.unshift({ kind: "action", label: "Wrap Ethereum into WETH", to: ADDR.WETH, data: encodeFunctionData({ abi: parseAbi(["function deposit() payable"]), functionName: "deposit" }), value: short });
+    }
     return json({
       ok: true,
       issues: v.issues,

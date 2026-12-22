@@ -43,7 +43,7 @@ export function ConnectButton({ compact = false }: { compact?: boolean }) {
           <button onClick={() => setMenu((m) => !m)} className="flex h-9 items-center gap-2 rounded-md border border-line-strong bg-card px-3 text-[13px] font-medium hover:bg-raised" aria-expanded={menu}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             {wallet?.icon && <img src={wallet.icon} alt="" width={16} height={16} className="rounded" />}
-            <span className="num">{short(account)}</span>
+            <span className="num whitespace-nowrap">{short(account)}</span>
           </button>
         )}
         {menu && (
