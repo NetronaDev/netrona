@@ -1,4 +1,4 @@
-import { decodeAbiParameters, getAddress, keccak256, toHex, type Address, type Hex, type PublicClient } from "viem";
+import { decodeAbiParameters, getAddress, keccak256, parseAbi, toHex, type Address, type Hex, type PublicClient } from "viem";
 import { ADDR, CHAIN_ID, hasContract } from "../chain";
 import { deltaFarmAbi, deltaVaultAbi, erc20Abi, erc4626Abi, morphoAbi, orbioExchangeAbi, priorsPoolAbi, uniV3PoolAbi, v4StateViewAbi } from "../abis";
 import { priorsMarket } from "../adapters/priors";
@@ -6,6 +6,8 @@ import { deltaVaultName } from "../adapters/delta";
 import { CORE_TOKENS, coreToken, safeName, safeSymbol } from "../tokens";
 import type { DiscoveredContract, Market, Protocol, Registry } from "../types";
 import { scanLogs } from "./logs";
+
+const vaultOwnerAbi = parseAbi(["function owner() view returns (address)"]);
 import { classifyContract } from "./classify";
 
 const TOPIC = {
@@ -276,14 +278,17 @@ export async function scanMarkets(
       { address: v.vault, abi: erc20Abi, functionName: "decimals" },
       { address: v.vault, abi: erc4626Abi, functionName: "totalAssets" },
       { address: v.vault, abi: erc4626Abi, functionName: "asset" },
+      { address: v.vault, abi: vaultOwnerAbi, functionName: "owner" },
     ]),
   );
   vaults.forEach((v, i) => {
-    const g = (k: number) => vr[i * 5 + k];
+    const g = (k: number) => vr[i * 6 + k];
     if (g(4)?.status !== "success" || (g(4)!.result as string).toLowerCase() !== v.asset.toLowerCase()) return;
+    // Longbow runs its vaults on Morpho Vaults V2; its vaults (by owner) get their own protocol page
+    const longbow = g(5)?.status === "success" && (g(5)!.result as string).toLowerCase() === ADDR.LONGBOW_VAULT_OWNER.toLowerCase();
     markets.push({
       id: v.vault,
-      protocolId: "morpho-vaults",
+      protocolId: longbow ? "longbow" : "morpho-vaults",
       kind: "erc4626-vault",
       address: v.vault,
       tokens: [v.asset],
@@ -518,6 +523,30 @@ export function protocols(markets: Market[], stats: Record<string, number>): Pro
       contracts: [{ address: ADDR.MORPHO_VAULT_V2_FACTORY, role: "VaultV2Factory" }],
       indexed: { markets: n("morpho-vaults"), notes: [`${stats.morphoVaults} vaults come from the factory, each run by its own curator.`] },
       metadata: { description: "ERC-4626 vaults spreading deposits over Morpho markets, handled by the ERC-4626 plug-in Netrona shares across vaults.", website: "https://app.morpho.org", docs: "https://docs.morpho.org", source: "netrona-curated" },
+    },
+    {
+      id: "longbow",
+      name: "Longbow",
+      category: "vault",
+      integration: "read-only",
+      adapterIds: ["erc4626"],
+      actions: ["deposit", "withdraw"],
+      contracts: [
+        { address: ADDR.MORPHO_VAULT_V2_FACTORY, role: "VaultV2Factory" },
+        { address: ADDR.LONGBOW_VAULT_OWNER, role: "Vault owner" },
+      ],
+      indexed: {
+        markets: n("longbow"),
+        notes: [
+          "Morpho Vaults V2 owned by Longbow's address; the ERC-4626 plug-in handles them like any Morpho vault.",
+          "Listed for reading: a vault is used in workflows once it is on Netrona's curated vault list.",
+        ],
+      },
+      metadata: {
+        description: "The RWA lending layer for Robinhood Chain. Lenders deposit USDG or ETH into Longbow's vaults, which lend on Morpho against tokenized stocks, RWAs and memecoins.",
+        website: "https://www.longbow.finance",
+        source: "netrona-curated",
+      },
     },
     {
       id: "uniswap-v4",

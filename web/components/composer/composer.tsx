@@ -45,7 +45,7 @@ function stepSummary(s: WorkflowStep, data: ComposerData): string {
   }
 }
 
-const PROTOCOL_NAME: Record<string, string> = { "uniswap-v3": "Uniswap", "uniswap-v4": "Uniswap", "morpho-vaults": "Morpho Vaults", "morpho-blue": "Morpho Blue", orbio: "Orbio", delta: "Delta", priors: "Priors" };
+const PROTOCOL_NAME: Record<string, string> = { "uniswap-v3": "Uniswap", "uniswap-v4": "Uniswap", "morpho-vaults": "Morpho Vaults", "morpho-blue": "Morpho Blue", orbio: "Orbio", delta: "Delta", priors: "Priors", longbow: "Longbow" };
 
 /** What a step acts on, for its node: the protocol's logo, or for a best-route swap the token it ends in. */
 function stepMark(s: WorkflowStep, data: ComposerData): { protocol?: string; token?: { symbol: string; address: string } } {

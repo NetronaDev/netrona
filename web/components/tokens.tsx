@@ -69,6 +69,7 @@ function tileOf(key: string): number {
 
 const PROTOCOL_LOGOS: Array<[RegExp, string]> = [
   [/uniswap/i, "/protocols/uniswap.svg"],
+  [/^longbow\b/i, "/protocols/longbow.png"], // longbow.finance/favicon.png on a white tile (Longbow's own light theme), 2026-12-21
   [/morpho/i, "/protocols/morpho.svg"],
   [/orbio/i, "/tokens/orbio.png"],
   [/^delta\b/i, "/protocols/delta.svg"], // deltaliquidity.app/icon.svg on Delta's own background, 2026-12-21

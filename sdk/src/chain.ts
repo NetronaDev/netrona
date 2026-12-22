@@ -81,6 +81,8 @@ const MAINNET_ADDR = {
   DELTA_VAULT_FACTORY: getAddress("0x68EDc4948F60D21c4a7Dcbb8Ed4500cE6D0b153c"),
   /** Priors (priors.trade) CreditPoolV2: lenders deposit USDG for shares that cannot be transferred (Sourcify exact_match, not a proxy, checked 2026-12-21) */
   PRIORS_POOL: getAddress("0x281210097f0de7A8FB6F87310AF0f089c9C8DE21"),
+  /** Longbow (longbow.finance): owner() of the Morpho Vaults V2 that Longbow's app lists (Core, Frontier, ETH, partner), read 2026-12-21 */
+  LONGBOW_VAULT_OWNER: getAddress("0x396ae0BD5623c3750e15fd222770F1e972153ED4"),
 } as const satisfies Record<string, Address>;
 
 /**

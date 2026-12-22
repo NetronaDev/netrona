@@ -55,7 +55,7 @@ const PREVIEW_USER = "0x000000000000000000000000000000000000dEaD";
 const STALE_MS = 180_000;
 const ETH = "0x0000000000000000000000000000000000000000";
 
-const PROTOCOL: Record<string, string> = { "uniswap-v3": "Uniswap V3", "uniswap-v4": "Uniswap V4", "morpho-vaults": "Morpho Vaults", "morpho-blue": "Morpho Blue", orbio: "Orbio", delta: "Delta", priors: "Priors" };
+const PROTOCOL: Record<string, string> = { "uniswap-v3": "Uniswap V3", "uniswap-v4": "Uniswap V4", "morpho-vaults": "Morpho Vaults", "morpho-blue": "Morpho Blue", orbio: "Orbio", delta: "Delta", priors: "Priors", longbow: "Longbow" };
 const FEE = (f: unknown) => (typeof f === "number" || typeof f === "string" ? `${(Number(f) / 10_000).toFixed(Number(f) % 100 === 0 ? 2 : 3).replace(/0$/, "")}% pool` : undefined);
 
 /** A step in plain words: what it does and where, without pool addresses. The full description stays in Details. */

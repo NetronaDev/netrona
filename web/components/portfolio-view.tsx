@@ -112,6 +112,11 @@ const GROUP: Record<
     href: "/explorer/morpho-blue",
     next: ["/composer?protocol=morpho-blue", "Supply more"],
   },
+  longbow: {
+    name: "Longbow vaults",
+    icon: "Longbow",
+    href: "/explorer/longbow",
+  },
   delta: {
     name: "Delta vaults",
     icon: "Delta",
@@ -125,7 +130,7 @@ const GROUP: Record<
   },
   "test-vaults": { name: "Netrona test vaults", icon: "Test Vaults" },
 };
-const ORDER = ["wallet", "morpho-vaults", "morpho-blue", "delta", "priors", "test-vaults"];
+const ORDER = ["wallet", "morpho-vaults", "longbow", "morpho-blue", "delta", "priors", "test-vaults"];
 
 /** What a lookup shows, so the empty page explains itself before anyone connects. */
 const WHAT = [
