@@ -116,6 +116,7 @@ const GROUP: Record<
     name: "Longbow vaults",
     icon: "Longbow",
     href: "/explorer/longbow",
+    next: ["/composer?protocol=longbow", "Deposit or withdraw"],
   },
   delta: {
     name: "Delta vaults",

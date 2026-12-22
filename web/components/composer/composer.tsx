@@ -5,7 +5,7 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import { useRouter, useSearchParams } from "next/navigation";
 import { Background, Controls, Handle, Position, ReactFlow, applyNodeChanges, type NodeChange, type ReactFlowInstance, type Connection, type Edge as FlowEdge, type Node as FlowNode, type NodeProps } from "@xyflow/react";
 import { zeroAddress, type Address } from "viem";
-import { OFF_LIST_VAULT, decodeShare, isCuratedVault, encodeShare, fromShareLink, publishWorkflowTx, validateWorkflow, type Issue, type Registry, type WorkflowSpec, type WorkflowStep, IS_TESTNET } from "@netrona/sdk";
+import { OFF_LIST_VAULT, decodeShare, isWorkflowVault, encodeShare, fromShareLink, publishWorkflowTx, validateWorkflow, type Issue, type Registry, type WorkflowSpec, type WorkflowStep, IS_TESTNET } from "@netrona/sdk";
 import { ProtocolIcon, TokenIcon } from "../tokens";
 import { ActionIcon, STROKE } from "../icons";
 import { Arrow } from "../brand";
@@ -167,8 +167,8 @@ function ComposerWorkspace({ data, params }: { data: ComposerData; params: Pick<
   const fromCode = (w: string): { wf: WorkflowSpec | null; msg?: string } | null => {
     try {
         const v = validateWorkflow(decodeShare(w), reg, { automation: data.automation });
-        // A link may only use vaults on Netrona's curated list; the message is the site's own.
-        const offList = v.spec?.branches.some((br) => br.steps.some((s) => (s.action === "deposit" || s.action === "withdraw") && !isCuratedVault(s.vault)));
+        // A link may only use curated and partner vaults; the message is the site's own.
+        const offList = v.spec?.branches.some((br) => br.steps.some((s) => (s.action === "deposit" || s.action === "withdraw") && !isWorkflowVault(s.vault)));
         if (offList || v.issues.some((i) => i.message === OFF_LIST_VAULT)) return { wf: null, msg: "That link uses a vault that is not on Netrona's curated list. Nothing was loaded." };
         // The link's name, description and author are never shown: the site writes the title from the steps.
         if (v.spec) {
@@ -205,6 +205,9 @@ function ComposerWorkspace({ data, params }: { data: ComposerData; params: Pick<
     const priorsPool = p === "priors" ? data.vaults.find((v) => v.priors) : undefined;
     const usdgTok = data.tokens.find((x) => x.symbol === "USDG");
     if (priorsPool && usdgTok) return { wf: { ...blank(`USDG into the ${priorsPool.label}`), input: { token: usdgTok.address as Address, amount: "25" }, branches: [{ shareBps: 10_000, steps: [{ id: "s1", action: "deposit", vault: priorsPool.address as Address }] }] }, msg: fail };
+    // Longbow: 25 USDG into its largest vault
+    const longbow = p === "longbow" ? data.vaults.find((v) => v.longbow && !v.minor) : undefined;
+    if (longbow && usdgTok) return { wf: { ...blank(`USDG into ${longbow.label}`), input: { token: usdgTok.address as Address, amount: "25" }, branches: [{ shareBps: 10_000, steps: [{ id: "s1", action: "deposit", vault: longbow.address as Address }] }] }, msg: fail };
     // Texel: 10 USDG of credits
     const texel = p === "texel" ? data.vaults.find((v) => v.texel) : undefined;
     if (texel && usdgTok) return { wf: { ...blank("Buy Texel credits"), input: { token: usdgTok.address as Address, amount: "10" }, branches: [{ shareBps: 10_000, steps: [{ id: "s1", action: "deposit", vault: texel.address as Address }] }] }, msg: fail };

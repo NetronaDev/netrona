@@ -2,7 +2,7 @@ import { zeroAddress, type Address } from "viem";
 import { adapterForMarket } from "./adapters";
 import { ADDR } from "./chain";
 import { LINKY, coreToken, safeSymbol, safeTag } from "./tokens";
-import { isCuratedVault } from "./curated";
+import { isWorkflowVault } from "./curated";
 import type { Edge, Market, Registry } from "./types";
 
 /**
@@ -34,7 +34,7 @@ export function tokenLabel(reg: Registry, a: string): string {
 export const DISCOVERED = "Discovered: not on Netrona's curated vault list";
 
 export function buildGraph(reg: Registry, opts: { curated?: (address: string | undefined) => boolean } = {}): ProtocolGraph {
-  const curated = opts.curated ?? isCuratedVault;
+  const curated = opts.curated ?? isWorkflowVault;
   const nodes = new Map<string, GraphNode>();
   const actions: Edge[] = [];
   const structure: StructEdge[] = [];
@@ -54,7 +54,7 @@ export function buildGraph(reg: Registry, opts: { curated?: (address: string | u
     for (const t of m.tokens) structure.push({ from: mid, to: addToken(t), kind: "holds" });
     if (m.shareToken) structure.push({ from: mid, to: addToken(m.shareToken), kind: "issues-shares" });
 
-    // a vault off Netrona's curated list is "discovered": listed, never an action
+    // a vault that is neither curated nor a partner's is "discovered": listed, never an action
     if (m.kind === "erc4626-vault" && !curated(m.address)) {
       unsupported.push({ marketId: m.id, protocolId: m.protocolId, reason: DISCOVERED });
       continue;

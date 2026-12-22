@@ -1,4 +1,4 @@
-import { MAX_SHARE_CODE, decodeShare, isCuratedVault, encodeShare, shareIdFor, validateWorkflow } from "@netrona/sdk";
+import { MAX_SHARE_CODE, decodeShare, isWorkflowVault, encodeShare, shareIdFor, validateWorkflow } from "@netrona/sdk";
 import { apiError, getRegistry, json } from "@/lib/server/data";
 import { saveShare, shareStoreEnabled } from "@/lib/server/share-store";
 import { flags, site } from "@/lib/config";
@@ -36,8 +36,8 @@ export async function POST(req: Request) {
   }
   const v = validateWorkflow(decoded, await getRegistry(), { automation: flags.automation });
   if (!v.spec || v.issues.some((i) => i.level === "error")) return json({ ok: false, issues: v.issues }, { status: 422 });
-  // same rule as the opener: a link may only use vaults on Netrona's curated list
-  if (v.spec.branches.some((br) => br.steps.some((s) => (s.action === "deposit" || s.action === "withdraw") && !isCuratedVault(s.vault)))) {
+  // same rule as the opener: a link may only use curated and partner vaults
+  if (v.spec.branches.some((br) => br.steps.some((s) => (s.action === "deposit" || s.action === "withdraw") && !isWorkflowVault(s.vault)))) {
     return apiError(422, "off_list_vault", "That workflow uses a vault that is not on Netrona's curated list.");
   }
   const code = encodeShare(v.spec);

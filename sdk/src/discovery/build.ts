@@ -558,7 +558,7 @@ export function protocols(markets: Market[], stats: Record<string, number>): Pro
       id: "longbow",
       name: "Longbow",
       category: "vault",
-      integration: "read-only",
+      integration: "supported",
       adapterIds: ["erc4626"],
       actions: ["deposit", "withdraw"],
       contracts: [
@@ -569,7 +569,7 @@ export function protocols(markets: Market[], stats: Record<string, number>): Pro
         markets: n("longbow"),
         notes: [
           "Morpho Vaults V2 owned by Longbow's address; the ERC-4626 plug-in handles them like any Morpho vault.",
-          "Listed for reading: a vault is used in workflows once it is on Netrona's curated vault list.",
+          "Longbow Core USDG and Longbow Frontier USDG take deposits and withdrawals in workflows; the other vaults are listed for reading.",
         ],
       },
       metadata: {

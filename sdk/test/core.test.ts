@@ -8,6 +8,8 @@ import {
   DISCOVERED,
   fromShareLink,
   isCuratedVault,
+  isWorkflowVault,
+  PARTNER_VAULTS,
   MIN_VAULT_AGE_BLOCKS,
   minorVault,
   OFF_LIST_VAULT,
@@ -39,7 +41,7 @@ const lc = (a: string) => a.toLowerCase();
 
 // a vault on Netrona's curated list (sdk/data/curated-vaults.4663.json), so workflows may use it
 const fundedVault = reg.markets.find((m) => m.kind === "erc4626-vault" && lc(m.tokens[0]!) === lc(USDG) && !noLiquidity(m) && isCuratedVault(m.address))!;
-const offListVault = reg.markets.find((m) => m.kind === "erc4626-vault" && lc(m.tokens[0]!) === lc(USDG) && !noLiquidity(m) && !isCuratedVault(m.address))!;
+const offListVault = reg.markets.find((m) => m.kind === "erc4626-vault" && lc(m.tokens[0]!) === lc(USDG) && !noLiquidity(m) && !isWorkflowVault(m.address))!;
 const fundedMarket = reg.markets.find((m) => m.kind === "morpho-market" && lc(m.tokens[0]!) === lc(USDG) && !noLiquidity(m))!;
 
 const wf = (over: Partial<WorkflowSpec>): unknown => ({
@@ -242,6 +244,22 @@ describe("curated vaults", () => {
   it("accepts a curated vault", () => {
     const ok = validateWorkflow(wf({ branches: [{ shareBps: 10_000, steps: [{ id: "a", action: "swap", tokenOut: USDG, via: "best" }, { id: "b", action: "deposit", vault: fundedVault.address! }] }] }), reg);
     expect(ok.issues.filter((i) => i.level === "error")).toEqual([]);
+  });
+  it("accepts a partner vault for deposit and withdraw, and keeps it off the curated list", () => {
+    expect(PARTNER_VAULTS).toHaveLength(2);
+    for (const { address } of PARTNER_VAULTS) {
+      const m = reg.markets.find((x) => x.address?.toLowerCase() === address.toLowerCase())!;
+      expect(m.tokens[0]!.toLowerCase()).toBe(USDG.toLowerCase());
+      expect(isCuratedVault(address)).toBe(false);
+      const dep = validateWorkflow(wf({ branches: [{ shareBps: 10_000, steps: [{ id: "a", action: "swap", tokenOut: USDG, via: "best" }, { id: "b", action: "deposit", vault: address }] }] }), reg);
+      expect(dep.issues.filter((i) => i.level === "error")).toEqual([]);
+      const wd = validateWorkflow(wf({ input: { token: address, amount: "1" }, branches: [{ shareBps: 10_000, steps: [{ id: "a", action: "withdraw", vault: address }] }] }), reg);
+      expect(wd.issues.filter((i) => i.level === "error")).toEqual([]);
+      expect(g.actions.filter((e) => e.marketId.toLowerCase() === m.id.toLowerCase()).map((e) => e.action).sort()).toEqual(["deposit", "withdraw"]);
+    }
+  });
+  it("refuses the other vaults of the same partner", () => {
+    for (const address of ["0xe129D4Cb2d454C4ACFAc909d1576453A9b835f61", "0x19d55f7FE2d3962796F5825CbDae2dd493Be0986", "0x2a9a8c04440A8998a9c1506b82D227250C67B346"]) expect(isWorkflowVault(address)).toBe(false);
   });
   it("gives off-list vaults no action in the graph (discovered)", () => {
     expect(g.actions.some((e) => e.marketId.toLowerCase() === offListVault.id.toLowerCase())).toBe(false);

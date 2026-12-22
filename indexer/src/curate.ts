@@ -1,5 +1,5 @@
 /**
- * Curated vault list. Writes sdk/data/curated-vaults.<chainId>.json: the only vaults the composer,
+ * Curated vault list. Writes sdk/data/curated-vaults.<chainId>.json: with the partner vaults in sdk/src/curated.ts, the only vaults the composer,
  * share links, the API and the MCP server accept for deposit and withdraw. Every other vault stays in the registry and shows
  * on Explorer as "discovered", with no action.
  *

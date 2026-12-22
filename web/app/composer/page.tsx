@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import { CORE_TOKENS, isCuratedVault, marketLabel, minorVault, noLiquidity, tokenLabel, v4Blocker, type Market } from "@netrona/sdk";
+import { CORE_TOKENS, isWorkflowVault, marketLabel, minorVault, noLiquidity, tokenLabel, v4Blocker, type Market } from "@netrona/sdk";
 import { Composer, type ComposerData } from "@/components/composer/composer";
 import { deployment, getRegistry } from "@/lib/server/data";
 import { flags } from "@/lib/config";
@@ -26,8 +26,8 @@ async function composerData(): Promise<ComposerData> {
   const registry = await getRegistry();
   const slim = (m: Market) => ({ id: m.id, protocolId: m.protocolId, kind: m.kind, address: m.address, tokens: m.tokens, shareToken: m.shareToken, name: m.name, symbol: m.symbol, decimals: m.decimals, params: m.params, state: {} });
   const vaults = registry.markets
-    // only vaults on Netrona's curated list can be used in a workflow; the rest stay on Explorer as "discovered"
-    .filter((m) => m.kind === "erc4626-vault" && !noLiquidity(m) && isCuratedVault(m.address))
+    // only curated and partner vaults can be used in a workflow; the rest stay on Explorer as "discovered"
+    .filter((m) => m.kind === "erc4626-vault" && !noLiquidity(m) && isWorkflowVault(m.address))
     .sort((a, b) => Number(!!minorVault(a, registry.block)) - Number(!!minorVault(b, registry.block)) || (big(b.state.totalAssets) > big(a.state.totalAssets) ? 1 : -1));
   // Delta stake vaults with liquidity: a deposit takes either token and ends staked for the user
   const deltaVaults = registry.markets
@@ -53,7 +53,7 @@ async function composerData(): Promise<ComposerData> {
     shortShare: shareStoreEnabled(),
     tokens: CORE_TOKENS.map((t) => ({ address: t.address, symbol: t.symbol, decimals: t.decimals, kind: t.kind })),
     vaults: [
-      ...vaults.map((m) => ({ address: m.address!, label: marketLabel(registry, m), asset: m.tokens[0]!, assetSymbol: tokenLabel(registry, m.tokens[0]!), totalAssets: m.state.totalAssets ?? "0", decimals: m.decimals ?? 18, minor: !!minorVault(m, registry.block) })),
+      ...vaults.map((m) => ({ address: m.address!, label: marketLabel(registry, m), asset: m.tokens[0]!, assetSymbol: tokenLabel(registry, m.tokens[0]!), totalAssets: m.state.totalAssets ?? "0", decimals: m.decimals ?? 18, minor: !!minorVault(m, registry.block), ...(m.protocolId === "longbow" ? { longbow: true as const } : {}) })),
       ...deltaVaults.map((m) => ({
         address: m.address!,
         label: m.name ?? marketLabel(registry, m),

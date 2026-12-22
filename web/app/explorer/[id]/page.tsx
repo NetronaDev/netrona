@@ -2,7 +2,7 @@ import Link from "next/link";
 import { AsOfBlock } from "@/components/as-of-block";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { coreToken, explorerAddress, isCuratedVault, marketLabel, noLiquidity, minorVault, tokenLabel } from "@netrona/sdk";
+import { coreToken, explorerAddress, isWorkflowVault, marketLabel, noLiquidity, minorVault, tokenLabel } from "@netrona/sdk";
 import { ProtocolIcon } from "@/components/tokens";
 import { StatusPill } from "@/components/ui";
 import { Arrow, ExternalIcon } from "@/components/brand";
@@ -50,7 +50,7 @@ export default async function ProtocolPage({ params }: { params: Promise<{ id: s
     executable: actions.some((a) => a.marketId === m.id && a.status === "executable"),
     funded: !noLiquidity(m),
     minor: !!minorVault(m, registry.block),
-    discovered: m.kind === "erc4626-vault" && !isCuratedVault(m.address),
+    discovered: m.kind === "erc4626-vault" && !isWorkflowVault(m.address),
   }));
   const supported = p.integration === "supported";
 

@@ -4,7 +4,7 @@ import { ADDR, CHAIN_ID } from "./chain";
 import { coreToken, isNative, safeTag, shortAddr } from "./tokens";
 import type { Registry } from "./types";
 import { tokenLabel } from "./graph";
-import { isCuratedVault } from "./curated";
+import { isWorkflowVault } from "./curated";
 
 /**
  * Portable workflow specification `netrona.workflow/1` (brief §8). Plain JSON, versioned, safe to share:
@@ -99,8 +99,8 @@ export function validateWorkflow(input: unknown, reg: Registry, opts: { automati
   }
   const wf = parsed.data;
   const issues: Issue[] = [];
-  // only vaults on Netrona's curated list can be used; a vault anyone can make from a factory is refused
-  const curated = opts.curated ?? isCuratedVault;
+  // only curated and partner vaults can be used; a vault anyone can make from a factory is refused
+  const curated = opts.curated ?? isWorkflowVault;
   const OFF_LIST = OFF_LIST_VAULT;
   const total = wf.branches.reduce((s, b) => s + b.shareBps, 0);
   if (total !== 10_000) issues.push({ level: "error", path: "branches", message: `Branch shares add up to ${total / 100}%, not 100%.` });
