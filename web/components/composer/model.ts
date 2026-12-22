@@ -13,8 +13,9 @@ export type ComposerData = {
   shortShare?: boolean;
   tokens: Array<{ address: string; symbol: string; decimals: number; kind: string }>;
   /** ERC-4626 vaults, then Delta stake vaults (`delta`: takes either token, ends staked, withdrawn from Positions),
+   * Texel credits (`texel`: takes USDG, booked by Texel to the paying wallet, used on texel.run),
    * then the Priors credit pool (`priors`: takes USDG, ends as shares lent in the user's name, withdrawn from Positions) */
-  vaults: Array<{ address: string; label: string; asset: string; assetSymbol: string; totalAssets: string; decimals: number; minor?: boolean; delta?: { tokens: [string, string] }; priors?: true }>;
+  vaults: Array<{ address: string; label: string; asset: string; assetSymbol: string; totalAssets: string; decimals: number; minor?: boolean; delta?: { tokens: [string, string] }; priors?: true; texel?: true }>;
   lending: Array<{ id: string; label: string; loanToken: string; loanSymbol: string; supplied: string; collateralToken: string; collateralSymbol: string; available: string; lltv: string }>;
   /** Uniswap V3 and V4 pools a liquidity step can enter (funded; V4 hook-free with an LP fee up to 1%) */
   /** Uniswap V4 swaps and liquidity are on */
@@ -41,8 +42,11 @@ export const BLOCKS: Array<{ action: Block; title: string; hint: string; group: 
 export const newId = () => Math.random().toString(36).slice(2, 9);
 
 const lc = (a: string) => a.toLowerCase();
-/** A deposit that ends the branch as a position the user takes back from Positions (Delta stake, Priors loan). */
-export const endsHere = (v: { delta?: unknown; priors?: true } | undefined) => !!(v?.delta || v?.priors);
+/** A deposit that ends the branch: a position taken back from Positions (Delta stake, Priors loan) or Texel credits. */
+export const endsHere = (v: { delta?: unknown; priors?: true; texel?: true } | undefined) => !!(v?.delta || v?.priors || v?.texel);
+
+/** A step that pays Texel for credits (a deposit whose vault is Texel's credits contract). */
+export const buysTexel = (s: WorkflowStep, data: ComposerData) => s.action === "deposit" && !!data.vaults.find((v) => lc(v.address) === lc(s.vault))?.texel;
 
 /** Token held after each step of a branch (what the next block receives). "position" after a lending supply. */
 export function tokensAlong(wf: WorkflowSpec, bi: number, data: ComposerData): Array<string> {
@@ -173,6 +177,14 @@ export function templates(data: ComposerData): Array<{ id: string; title: string
     text: "Convert USDG to TSLA through whichever pool quotes best.",
     wf: () => ({ ...blank("USDG into TSLA"), input: { token: usdg, amount: "100" }, branches: [{ shareBps: 10_000, steps: [{ id: newId(), action: "swap", tokenOut: tsla!, via: "best" }] }] }),
   });
+  const texel = data.vaults.find((v) => v.texel);
+  if (texel)
+    list.push({
+      id: "texel-credits",
+      title: "ETH into Texel credits",
+      text: "Swap ETH to USDG, then pay Texel for GPU and AI model credits from your wallet.",
+      wf: () => ({ ...blank("ETH into Texel credits"), input: { token: zeroAddress, amount: "0.01" }, branches: [{ shareBps: 10_000, steps: [{ id: newId(), action: "swap", tokenOut: usdg, via: "best" }, { id: newId(), action: "deposit", vault: texel.address as Address }] }] }),
+    });
   if (vault && market)
     list.push({
       id: "split",

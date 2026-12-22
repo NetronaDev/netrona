@@ -31,6 +31,7 @@ const KIND: Record<string, string> = {
   "orbio-exchange": "Order book",
   "delta-vault": "Vault",
   "priors-pool": "Credit pool",
+  "texel-credits": "Credits",
 };
 
 /** Market list with state read live from chain. On a failed read it says so and retries; it never shows old numbers as current. */
@@ -286,6 +287,7 @@ function headerFor(kind: string) {
   if (kind === "orbio-exchange") return "For sale";
   if (kind === "delta-vault") return "In the vault";
   if (kind === "priors-pool") return "Lent / idle";
+  if (kind === "texel-credits") return "USDG held";
   return "Reserves";
 }
 
@@ -295,6 +297,7 @@ function valueFor(r: Row, s: Record<string, string> | undefined) {
     return s.totalAssets
       ? `${compact(s.totalAssets, r.dec[0] ?? 18)} ${r.sym[0] ?? ""}`
       : "n/a";
+  if (r.kind === "texel-credits") return s.usdgHeld ? `${compact(s.usdgHeld, r.dec[0] ?? 6)} ${r.sym[0] ?? "USDG"}` : "n/a";
   if (r.kind === "priors-pool") {
     const d = r.dec[0] ?? 6;
     if (!s.totalAssets || !s.poolLiquidity) return "n/a";

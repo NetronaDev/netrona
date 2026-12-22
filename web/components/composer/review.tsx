@@ -55,7 +55,7 @@ const PREVIEW_USER = "0x000000000000000000000000000000000000dEaD";
 const STALE_MS = 180_000;
 const ETH = "0x0000000000000000000000000000000000000000";
 
-const PROTOCOL: Record<string, string> = { "uniswap-v3": "Uniswap V3", "uniswap-v4": "Uniswap V4", "morpho-vaults": "Morpho Vaults", "morpho-blue": "Morpho Blue", orbio: "Orbio", delta: "Delta", priors: "Priors", longbow: "Longbow" };
+const PROTOCOL: Record<string, string> = { "uniswap-v3": "Uniswap V3", "uniswap-v4": "Uniswap V4", "morpho-vaults": "Morpho Vaults", "morpho-blue": "Morpho Blue", orbio: "Orbio", delta: "Delta", priors: "Priors", texel: "Texel", longbow: "Longbow" };
 const FEE = (f: unknown) => (typeof f === "number" || typeof f === "string" ? `${(Number(f) / 10_000).toFixed(Number(f) % 100 === 0 ? 2 : 3).replace(/0$/, "")}% pool` : undefined);
 
 /** A step in plain words: what it does and where, without pool addresses. The full description stays in Details. */
@@ -74,6 +74,7 @@ function stepTitle(l: Leg, data?: ComposerData): { title: string; where?: string
     case "addLiquidity":
       return { title: `Add liquidity on ${proto}`, where: FEE(l.market?.params?.fee), protocol: proto };
     case "deposit":
+      if (pid === "texel") return { title: "Buy Texel credits", where: "Paid from your wallet", protocol: proto };
       return { title: "Deposit into vault", where: name, protocol: proto };
     case "withdraw":
       return { title: "Withdraw from vault", where: name, protocol: proto };
@@ -98,6 +99,7 @@ function endOf(b: Branch): { protocol: string; text: string } {
   if (l.edge.action === "repay") return { protocol: "Morpho Blue", text: /closes/i.test(l.note ?? "") ? "Debt closed on Morpho Blue" : "Less debt on Morpho Blue" };
   if (l.edge.action === "addLiquidity") return { protocol: proto, text: `A ${proto} liquidity position` };
   if (l.edge.protocolId === "delta") return { protocol: "Delta", text: "Delta vault shares, staked for you" };
+  if (l.edge.protocolId === "texel") return { protocol: "Texel", text: "Texel credits, added by Texel to your wallet's account on texel.run" };
   if (l.edge.protocolId === "priors") return { protocol: "Priors", text: "Priors pool shares, lent in your name" };
   return { protocol: "Morpho Blue", text: "A Morpho Blue lending position" };
 }
@@ -315,7 +317,7 @@ export function Review({ wf, data, onClose, onReplan }: { wf: WorkflowSpec; data
                       {b.legs.map((l, li) => {
                         const t = stepTitle(l, data);
                         const tokenIn = li === 0 && plan.inputToken === ETH && plan.mode === "stepwise" && l.edge.adapterId === "uniswap-v3" ? plan.inputToken : l.edge.tokenIn;
-                        const position = l.edge.tokenOut === ETH && l.edge.action !== "swap" && l.edge.action !== "withdraw" ? (l.edge.protocolId === "delta" ? "staked vault shares" : l.edge.protocolId === "priors" ? "pool shares, lent" : POSITION_WORD[l.edge.action ?? ""] ?? "position") : undefined;
+                        const position = l.edge.tokenOut === ETH && l.edge.action !== "swap" && l.edge.action !== "withdraw" ? (l.edge.protocolId === "delta" ? "staked vault shares" : l.edge.protocolId === "texel" ? "Texel credits" : l.edge.protocolId === "priors" ? "pool shares, lent" : POSITION_WORD[l.edge.action ?? ""] ?? "position") : undefined;
                         return (
                           <li key={li} className="border-b border-line last:border-b-0">
                             <details className="group">

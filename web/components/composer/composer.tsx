@@ -9,7 +9,7 @@ import { OFF_LIST_VAULT, decodeShare, isCuratedVault, encodeShare, fromShareLink
 import { ProtocolIcon, TokenIcon } from "../tokens";
 import { ActionIcon, STROKE } from "../icons";
 import { Arrow } from "../brand";
-import { BLOCKS, autoTitle, blank, defaultStep, type Held, loadSaved, storeSaved, symbolOf, templates, tokensAlong, type Block, type ComposerData, type Saved } from "./model";
+import { BLOCKS, autoTitle, blank, buysTexel, defaultStep, type Held, loadSaved, storeSaved, symbolOf, templates, tokensAlong, type Block, type ComposerData, type Saved } from "./model";
 import { Inspector } from "./inspector";
 import { Review } from "./review";
 import { useWallet } from "../wallet";
@@ -21,6 +21,7 @@ export type { ComposerData } from "./model";
 type Sel = { kind: "input" } | { kind: "step"; bi: number; si: number } | { kind: "branch"; bi: number } | null;
 
 const ACTION_TITLE: Record<string, string> = Object.fromEntries(BLOCKS.map((b) => [b.action, b.title]));
+const stepTitle = (s: WorkflowStep, data: ComposerData) => (buysTexel(s, data) ? "Buy Texel credits" : ACTION_TITLE[s.action] ?? s.action);
 
 function stepSummary(s: WorkflowStep, data: ComposerData): string {
   switch (s.action) {
@@ -45,7 +46,7 @@ function stepSummary(s: WorkflowStep, data: ComposerData): string {
   }
 }
 
-const PROTOCOL_NAME: Record<string, string> = { "uniswap-v3": "Uniswap", "uniswap-v4": "Uniswap", "morpho-vaults": "Morpho Vaults", "morpho-blue": "Morpho Blue", orbio: "Orbio", delta: "Delta", priors: "Priors", longbow: "Longbow" };
+const PROTOCOL_NAME: Record<string, string> = { "uniswap-v3": "Uniswap", "uniswap-v4": "Uniswap", "morpho-vaults": "Morpho Vaults", "morpho-blue": "Morpho Blue", orbio: "Orbio", delta: "Delta", priors: "Priors", texel: "Texel", longbow: "Longbow" };
 
 /** What a step acts on, for its node: the protocol's logo, or for a best-route swap the token it ends in. */
 function stepMark(s: WorkflowStep, data: ComposerData): { protocol?: string; token?: { symbol: string; address: string } } {
@@ -204,6 +205,9 @@ function ComposerWorkspace({ data, params }: { data: ComposerData; params: Pick<
     const priorsPool = p === "priors" ? data.vaults.find((v) => v.priors) : undefined;
     const usdgTok = data.tokens.find((x) => x.symbol === "USDG");
     if (priorsPool && usdgTok) return { wf: { ...blank(`USDG into the ${priorsPool.label}`), input: { token: usdgTok.address as Address, amount: "25" }, branches: [{ shareBps: 10_000, steps: [{ id: "s1", action: "deposit", vault: priorsPool.address as Address }] }] }, msg: fail };
+    // Texel: 10 USDG of credits
+    const texel = p === "texel" ? data.vaults.find((v) => v.texel) : undefined;
+    if (texel && usdgTok) return { wf: { ...blank("Buy Texel credits"), input: { token: usdgTok.address as Address, amount: "10" }, branches: [{ shareBps: 10_000, steps: [{ id: "s1", action: "deposit", vault: texel.address as Address }] }] }, msg: fail };
     // Orbio sells CREDIT for USDG: open that swap, best price (Orbio's book or the Uniswap pools, whichever pays more).
     const credit = p === "orbio" ? data.tokens.find((x) => x.symbol === "CREDIT") : undefined;
     const usdg = data.tokens.find((x) => x.symbol === "USDG");
@@ -362,7 +366,7 @@ function ComposerWorkspace({ data, params }: { data: ComposerData; params: Pick<
             vertical,
             action: s.action,
             mark: stepMark(s, data),
-            title: ACTION_TITLE[s.action] ?? s.action,
+            title: stepTitle(s, data),
             summary: stepSummary(s, data),
             receives: symbolOf(along[si]!, data),
             auto: s.action === "monitor" || s.action === "notify" || s.action === "condition",
@@ -376,7 +380,8 @@ function ComposerWorkspace({ data, params }: { data: ComposerData; params: Pick<
       });
       const outId = `out${bi}`;
       const fin = along[along.length - 1]!;
-      nodes.push({ id: outId, type: "io", position: moved[outId] ?? outAt(bi, b.steps.length), data: { vertical, label: wf.branches.length > 1 ? `Result ${bi + 1}` : "Result", sub: symbolOf(fin, data), symbol: symbolOf(fin, data), address: fin, selected: false, out: true } });
+      const texelEnd = b.steps.some((s) => buysTexel(s, data));
+      nodes.push({ id: outId, type: "io", position: moved[outId] ?? outAt(bi, b.steps.length), data: { vertical, label: wf.branches.length > 1 ? `Result ${bi + 1}` : "Result", sub: texelEnd ? "Texel credits" : symbolOf(fin, data), symbol: texelEnd ? "TEXEL" : symbolOf(fin, data), address: fin, selected: false, out: true } });
       edges.push({ id: `${prev}->${outId}`, source: prev, target: outId, className: "edge-in", style: { stroke: "var(--line-strong)", strokeDasharray: "4 4" } });
     });
     return { nodes, edges };
@@ -625,7 +630,7 @@ function ComposerWorkspace({ data, params }: { data: ComposerData; params: Pick<
                           <button onClick={() => focusPath(`branches.${bi}.steps.${si}`)} aria-current={on || undefined} className={`flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left transition-colors ${on ? "bg-accent-tint text-accent-ink" : "hover:bg-raised"}`}>
                             <span className="w-3 shrink-0 font-mono text-[10.5px] text-text-3">{si + 1}</span>
                             <ActionIcon action={st.action} size={18} />
-                            <span className="min-w-0 flex-1 truncate">{ACTION_TITLE[st.action] ?? st.action}</span>
+                            <span className="min-w-0 flex-1 truncate">{stepTitle(st, data)}</span>
                             {flag && <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${flag === "error" ? "bg-down" : "bg-warn"}`} aria-label={flag === "error" ? "Has an error" : "Has a warning"} />}
                           </button>
                         </li>
@@ -770,7 +775,7 @@ function ComposerWorkspace({ data, params }: { data: ComposerData; params: Pick<
               </ul>
             )}
             <p className="mt-3 border-t border-line pt-2 text-[12px] text-text-3">
-              {data.atomic && wf.settings.mode !== "stepwise" ? "Runs as one transaction through the Netrona router when possible." : "Your wallet sends one transaction per step, each to the protocol itself."}
+              {data.atomic && wf.settings.mode !== "stepwise" && !wf.branches.some((b) => b.steps.some((s) => buysTexel(s, data))) ? "Runs as one transaction through the Netrona router when possible." : "Your wallet sends one transaction per step, each to the protocol itself."}
             </p>
           </div>
         </aside>

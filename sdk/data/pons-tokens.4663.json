@@ -1,7 +1,7 @@
 {
   "chainId": 4663,
-  "checkedAt": "2026-12-21T10:33:15.098Z",
-  "checkedBlock": 143261568,
+  "checkedAt": "2026-12-22T10:20:35.968Z",
+  "checkedBlock": 144029209,
   "criteria": {
     "hooks": {
       "gen3": "0xB496109611aAFb4F4B3792fff19F7bc80e5D65Cc",
@@ -10,14 +10,17 @@
     "quote": "ORBIO, or any for the platform token, or ETH, USDG or ORBIO for a partner token",
     "partners": {
       "0xeDBf91223639800BCd5756815CAf908Df3b890bE": "Priors",
-      "0x72bE1277E198D0C476869253Cb4E62807e14533c": "Raeto"
+      "0x72bE1277E198D0C476869253Cb4E62807e14533c": "Raeto",
+      "0x47b537f7c2c2183967fE5ba883291B8ADA490dB6": "OffRouter",
+      "0x6511c233790Ec10f7d673c64DC82C3F941D57828": "Oak",
+      "0x0DdCAb9ae04bDA0c87eCC1640636FA11e8e613E8": "Texel"
     },
     "template": "PonsV2LauncherToken, ORBIO's code (0xAa07A0e9209e16aC99708C3EC70159c6eF3128A3)",
     "minExitUsdForSelling0_1PctOfSupply": 5,
     "maxTokens": 24
   },
   "rejected": {
-    "no working quote": 14,
+    "no working quote": 15,
     "selling 0.1% returns under 5 USD": 32,
     "quote is not ORBIO": 1
   },
@@ -31,7 +34,7 @@
       "hook": "gen3",
       "poolId": "0xfaa74f33b991104072e120ee7fe0689be323f5afc0ebcd7316143fa8f08bb222",
       "platform": true,
-      "exitUsd": 8.8
+      "exitUsd": 8.04
     },
     {
       "address": "0xeDBf91223639800BCd5756815CAf908Df3b890bE",
@@ -42,7 +45,7 @@
       "hook": "v2",
       "poolId": "0xff7b3bd2db34d9ed8160e6dedf1d448777abaa1fa6fc8a31144930a1a656fd92",
       "partner": "Priors",
-      "exitUsd": 1575.67
+      "exitUsd": 1346.94
     },
     {
       "address": "0x72bE1277E198D0C476869253Cb4E62807e14533c",
@@ -53,7 +56,40 @@
       "hook": "v2",
       "poolId": "0xdb36324392b4a3f4261230e21f9f3f04e627074e8866ec9b69ee1d00af96d60a",
       "partner": "Raeto",
-      "exitUsd": 1100.35
+      "exitUsd": 967.91
+    },
+    {
+      "address": "0x47b537f7c2c2183967fE5ba883291B8ADA490dB6",
+      "symbol": "OFFROUTER",
+      "name": "OffRouter",
+      "decimals": 18,
+      "quote": "0x0000000000000000000000000000000000000000",
+      "hook": "v2",
+      "poolId": "0x08a577c64162ff70293b60b7058d991ab5eeeaa8677a3cc8379bff71805e8a4f",
+      "partner": "OffRouter",
+      "exitUsd": 667.96
+    },
+    {
+      "address": "0x6511c233790Ec10f7d673c64DC82C3F941D57828",
+      "symbol": "OAK",
+      "name": "Oak",
+      "decimals": 18,
+      "quote": "0x0000000000000000000000000000000000000000",
+      "hook": "v2",
+      "poolId": "0xdb324dde34ef01debe23f8f8ab4bb6053154b5dea8646dec9d8ea65e414fad59",
+      "partner": "Oak",
+      "exitUsd": 305.51
+    },
+    {
+      "address": "0x0DdCAb9ae04bDA0c87eCC1640636FA11e8e613E8",
+      "symbol": "TEXEL",
+      "name": "Texel",
+      "decimals": 18,
+      "quote": "0x0000000000000000000000000000000000000000",
+      "hook": "v2",
+      "poolId": "0x5e73f5892ef5cf4d553fe0cc9b109e884c3c2a52635bf6c4f1dceff9637fe932",
+      "partner": "Texel",
+      "exitUsd": 273.38
     },
     {
       "address": "0x4E74eaA2D6006d0d5195A870037d0FBF0E33b928",
@@ -63,27 +99,7 @@
       "quote": "0xAa07A0e9209e16aC99708C3EC70159c6eF3128A3",
       "hook": "v2",
       "poolId": "0x4521281640af145d72e3976dae321ee86dea7c29349a0d31e1fa461cf32b6531",
-      "exitUsd": 38.14
-    },
-    {
-      "address": "0x109B383A42305Dc48855B9B791c202002c6B391f",
-      "symbol": "ORBANCY",
-      "name": "Orbancy",
-      "decimals": 18,
-      "quote": "0xAa07A0e9209e16aC99708C3EC70159c6eF3128A3",
-      "hook": "v2",
-      "poolId": "0xfae05f0de699abfb7541108b42be62bf10587d0732f7be1be260c28a9f235ce0",
-      "exitUsd": 20.08
-    },
-    {
-      "address": "0x5E900B41ADabA86881A07c2e7F5F761e601F027C",
-      "symbol": "OCTIO",
-      "name": "Octio",
-      "decimals": 18,
-      "quote": "0xAa07A0e9209e16aC99708C3EC70159c6eF3128A3",
-      "hook": "v2",
-      "poolId": "0xcc8d3587609107048dafe499f9195130551a94ad620c65cae1742cdaf27adfea",
-      "exitUsd": 18.26
+      "exitUsd": 40.71
     },
     {
       "address": "0xaeaD3b6b04882B56a2DC9aBbf49Af407Fe1aD901",
@@ -93,7 +109,27 @@
       "quote": "0xAa07A0e9209e16aC99708C3EC70159c6eF3128A3",
       "hook": "v2",
       "poolId": "0xba27572fe38c2c6bb3368976059d171b9e2d50ba9581be8cae75ed79e1975d26",
-      "exitUsd": 16.11
+      "exitUsd": 28.13
+    },
+    {
+      "address": "0x5E900B41ADabA86881A07c2e7F5F761e601F027C",
+      "symbol": "OCTIO",
+      "name": "Octio",
+      "decimals": 18,
+      "quote": "0xAa07A0e9209e16aC99708C3EC70159c6eF3128A3",
+      "hook": "v2",
+      "poolId": "0xcc8d3587609107048dafe499f9195130551a94ad620c65cae1742cdaf27adfea",
+      "exitUsd": 22.67
+    },
+    {
+      "address": "0x109B383A42305Dc48855B9B791c202002c6B391f",
+      "symbol": "ORBANCY",
+      "name": "Orbancy",
+      "decimals": 18,
+      "quote": "0xAa07A0e9209e16aC99708C3EC70159c6eF3128A3",
+      "hook": "v2",
+      "poolId": "0xfae05f0de699abfb7541108b42be62bf10587d0732f7be1be260c28a9f235ce0",
+      "exitUsd": 19.84
     },
     {
       "address": "0xf733c4B7247d334060BE639117A0610ef5227423",
@@ -103,7 +139,7 @@
       "quote": "0xAa07A0e9209e16aC99708C3EC70159c6eF3128A3",
       "hook": "v2",
       "poolId": "0x52a3fee6bbf57fb5bf9a5625c6e5e8b7f8e9ddc6e4efae7e7c9beaf2fe1ced2c",
-      "exitUsd": 13.66
+      "exitUsd": 13.97
     },
     {
       "address": "0x45593D952D9A83bA7f100Ec4f874f5905d854EEA",
@@ -113,7 +149,7 @@
       "quote": "0xAa07A0e9209e16aC99708C3EC70159c6eF3128A3",
       "hook": "v2",
       "poolId": "0xb6505b149e2a3a9bf72bbf185d7481ef6a83f7cc35cd3c34f52ab3c3914ea394",
-      "exitUsd": 6.2
+      "exitUsd": 6.12
     }
   ]
 }

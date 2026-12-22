@@ -139,6 +139,15 @@ export function validateWorkflow(input: unknown, reg: Registry, opts: { automati
           break;
         }
         case "deposit": {
+          const texel = reg.markets.find((m) => m.kind === "texel-credits" && m.address?.toLowerCase() === s.vault.toLowerCase());
+          if (texel) {
+            // a payment for Texel credits: they are booked by Texel, not a token, so the branch ends here
+            if (texel.tokens[0]!.toLowerCase() !== curErc.toLowerCase()) {
+              issues.push({ level: "error", path, message: `Texel credits are paid in USDG, but the step receives ${here}. Add a swap first.` });
+            }
+            cur = "position";
+            break;
+          }
           const priors = reg.markets.find((m) => m.kind === "priors-pool" && m.address?.toLowerCase() === s.vault.toLowerCase());
           if (priors) {
             // a Priors deposit lends USDG; the shares cannot be transferred, so the branch ends here

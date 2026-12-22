@@ -23,6 +23,9 @@ const LOGOS: Record<string, string> = {
   NTR: "/netrona-icon.svg", // Netrona's own token
   PRIORS: "/protocols/priors.svg", // Priors' token: the Priors mark (priors.trade/logo.svg)
   RAETO: "/tokens/raeto.svg", // raeto.cc/favicon.svg without its C2PA metadata block, 2026-12-21
+  OFFROUTER: "/tokens/offrouter.png", // offrouter.org/favicon.png, 2026-12-22
+  OAK: "/tokens/oak.png", // oakagentkit.org/favicon-180x180.png scaled to 128 px, 2026-12-22
+  TEXEL: "/tokens/texel.svg", // texel.run/icon.svg as served, 2026-12-22
   // Orbio agent tokens: the image each launch shows on its Pons page (ponsfamily.com/launchpad/<address>), scaled to 128 px, 2026-12-20
   KIVO: "/tokens/kivo.png",
   ORBANCY: "/tokens/orbancy.png",
@@ -74,6 +77,7 @@ const PROTOCOL_LOGOS: Array<[RegExp, string]> = [
   [/orbio/i, "/tokens/orbio.png"],
   [/^delta\b/i, "/protocols/delta.svg"], // deltaliquidity.app/icon.svg on Delta's own background, 2026-12-21
   [/^priors\b/i, "/protocols/priors.svg"], // priors.trade/logo.svg (its own 64 px tile), 2026-12-21
+  [/^texel\b/i, "/tokens/texel.svg"], // texel.run/icon.svg, 2026-12-22
   [/wrapped ether|^weth$/i, "/protocols/weth.svg"],
   [/robinhood|stock token/i, "/protocols/robinhood.svg"],
 ];

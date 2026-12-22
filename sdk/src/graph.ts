@@ -108,6 +108,8 @@ export function noLiquidity(m: Market): string | null {
       return big(m.state.creditAtoms) > 0n ? null : "No CREDIT for sale at the indexed block";
     case "delta-vault":
       return big(m.state.totalLiquidity) > 0n ? null : "Vault holds no liquidity at the indexed block";
+    case "texel-credits":
+      return m.state.operator && !/^0x0{40}$/.test(m.state.operator) ? null : "Texel is not taking payments right now";
     case "priors-pool":
       if (m.state.seeded === "false") return "The pool is not open yet";
       return big(m.state.totalAssets) > 0n ? null : "Pool holds no USDG at the indexed block";

@@ -79,7 +79,7 @@ export function compactGraph(registry: Registry): Full {
     positions: [...positions].map((id) => {
       const pid = id.slice(4);
       const p = registry.protocols.find((x) => x.id === pid);
-      const label = pid === "morpho-blue" ? "Lending positions" : pid.startsWith("uniswap") ? "Liquidity positions" : pid === "delta" ? "Staked vault shares" : pid === "priors" ? "Pool shares, lent" : "Vault shares";
+      const label = pid === "morpho-blue" ? "Lending positions" : pid.startsWith("uniswap") ? "Liquidity positions" : pid === "delta" ? "Staked vault shares" : pid === "texel" ? "Texel credits" : pid === "priors" ? "Pool shares, lent" : "Vault shares";
       return { id, protocolId: pid, label, protocolName: p?.name ?? pid };
     }),
     protocols: registry.protocols.map((p) => ({ id: p.id, name: p.name, integration: p.integration })),
@@ -202,6 +202,13 @@ export function pairDetail(registry: Registry, a: string, b: string): PairMarket
       facts.push({ label: "Rewards", value: `Pool fees in WETH to staked shares${cut > 0 ? `, ${cut / 100}% to Delta` : ""}` });
       const p = sp > 0n ? priceFromSqrt(sp, decOf(t0), decOf(t1)) : 0;
       weight = Number(amount0) / 10 ** decOf(t0) + (p ? Number(amount1) / 10 ** decOf(t1) / p : 0);
+      if (m.address) link = explorerAddress(m.address);
+    } else if (m.kind === "texel-credits") {
+      const usdg = m.tokens[0] ?? "";
+      facts.push({ label: "Held for unused credits", value: `${units(BigInt(m.state.usdgHeld ?? "0"), decOf(usdg))} ${symOf(registry, usdg)}` });
+      facts.push({ label: "One payment", value: `5 to 1,000 ${symOf(registry, usdg)}, straight from your wallet` });
+      facts.push({ label: "Credits", value: "Added by Texel to the wallet that pays; refunds are asked for on texel.run" });
+      weight = Number(m.state.usdgHeld ?? "0") / 10 ** decOf(usdg);
       if (m.address) link = explorerAddress(m.address);
     } else if (m.kind === "priors-pool") {
       const usdg = m.tokens[0] ?? "";

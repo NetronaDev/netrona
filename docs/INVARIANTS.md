@@ -80,3 +80,6 @@ These hold for every code path. Each one has a test; the test name is in bracket
 53. One pool, one token: `PriorsPoolAdapter` deposits only into the pool fixed at deploy and only USDG (the pool's `usdg()`, checked in the constructor); any other token, a non-zero tokenOut, or a call not from the router reverts. [`test_fork_refusesOtherTokensAndOutsiders`]
 54. Shares go to the user, never to Netrona: the adapter calls `deposit(amountIn, onBehalf, minShares)`, so the pool credits `onBehalf` directly; it approves exactly `amountIn`, clears the approval and ends with no USDG. A deposit is a terminal step (tokenOut zero); its minimum is `minShares` in the step data, which the pool enforces (`SlippageShares`). [`test_fork_depositCreditsUser`, `test_fork_minSharesHolds`]
 55. A paused pool reverts the whole plan and the user keeps the input. Withdraws are never routed: the user sends `withdraw` from Positions, which shows the 7 day early exit fee and the idle USDG the pool can pay before signing. [`test_fork_pausedPoolReverts`]
+
+## Texel credits (wallet only)
+56. A Texel payment is one `transfer` of USDG from the user's wallet to the credits contract fixed in the SDK, 5 to 1,000 USDG, with no approval. It never goes through the router, in "atomic" mode either, because Texel credits the sender; automation refuses it for the same reason. [`sdk/test/texel.test.ts`]

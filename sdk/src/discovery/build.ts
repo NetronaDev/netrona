@@ -1,9 +1,10 @@
 import { decodeAbiParameters, getAddress, keccak256, parseAbi, toHex, type Address, type Hex, type PublicClient } from "viem";
 import { ADDR, CHAIN_ID, hasContract } from "../chain";
-import { deltaFarmAbi, deltaVaultAbi, erc20Abi, erc4626Abi, morphoAbi, orbioExchangeAbi, priorsPoolAbi, uniV3PoolAbi, v4StateViewAbi } from "../abis";
+import { deltaFarmAbi, deltaVaultAbi, erc20Abi, erc4626Abi, morphoAbi, orbioExchangeAbi, priorsPoolAbi, texelCreditsAbi, uniV3PoolAbi, v4StateViewAbi } from "../abis";
 import { priorsMarket } from "../adapters/priors";
+import { texelMarket } from "../adapters/texel";
 import { deltaVaultName } from "../adapters/delta";
-import { CORE_TOKENS, coreToken, safeName, safeSymbol } from "../tokens";
+import { CORE_TOKENS, HIDDEN_PARTNER_TOKENS, coreToken, safeName, safeSymbol } from "../tokens";
 import type { DiscoveredContract, Market, Protocol, Registry } from "../types";
 import { scanLogs } from "./logs";
 
@@ -20,6 +21,19 @@ const TOPIC = {
 
 const core = new Set(CORE_TOKENS.filter((t) => t.kind !== "native").map((t) => t.address.toLowerCase()));
 const isCore = (a: string) => core.has(a.toLowerCase());
+const PONS_HOOKS: ReadonlySet<string> = new Set([ADDR.PONS_HOOK, ADDR.PONS_V2_HOOK].map((a) => a.toLowerCase()));
+/**
+ * Which Uniswap V4 pools discovery keeps: both sides listed (ETH counts), or the Pons launch pool of a partner that is
+ * switched off. A switched-off partner is hidden where the registry is served, so its pool must stay indexed here;
+ * otherwise a refresh would drop it and switching the partner on would show a token with no route.
+ */
+export function keepsV4Pool(currency0: string, currency1: string, hooks: string): boolean {
+  const known = (a: string) => a === "0x0000000000000000000000000000000000000000" || isCore(a);
+  if (known(currency0) && isCore(currency1)) return true;
+  if (!PONS_HOOKS.has(hooks.toLowerCase())) return false;
+  const partner = (a: string) => HIDDEN_PARTNER_TOKENS.has(a.toLowerCase());
+  return (known(currency0) || partner(currency0)) && (known(currency1) || partner(currency1));
+}
 const asTopic = (a: string) => `0x${a.slice(2).toLowerCase().padStart(64, "0")}` as Hex;
 /** Hub tokens: every listed pool pairs one of these (the RPC allows one value per topic position over wide ranges). */
 const HUBS = [ADDR.USDG, ADDR.WETH].map(asTopic);
@@ -165,6 +179,13 @@ export async function scanMarkets(
     log(`priors: credit pool, ${Number(priors!.state.totalAssets ?? 0) / 1e6} USDG`);
   }
 
+  // ---------------------------------------------------------------- Texel credits (one known contract)
+  if (fromBlock === 0n && hasContract(ADDR.TEXEL_CREDITS)) {
+    const [texel] = await readMarketState(client, [texelMarket({})], latest);
+    markets.push(texel!);
+    log(`texel: credits contract, ${Number(texel!.state.usdgHeld ?? 0) / 1e6} USDG held`);
+  }
+
   // ---------------------------------------------------------------- Uniswap V3
   log("scanning Uniswap V3 PoolCreated");
   const v3Logs = await scanByHubs(client, ADDR.UNI_V3_FACTORY, TOPIC.v3PoolCreated, [1, 2], latest, [], fromBlock);
@@ -197,9 +218,8 @@ export async function scanMarkets(
   const v4Logs = await scanByHubs(client, ADDR.UNI_V4_POOL_MANAGER, TOPIC.v4Initialize, [2, 3], latest, [`0x${"0".repeat(64)}` as Hex, ...V4_EXTRA_HUBS], fromBlock);
   stats.uniswapV4ListedCandidates = v4Logs.length;
   const v4 = v4Logs.filter((l) => {
-    const c0 = topicAddr(l.topics[2]);
-    const c1 = topicAddr(l.topics[3]);
-    return (c0 === "0x0000000000000000000000000000000000000000" || isCore(c0)) && isCore(c1);
+    const [, , hooks] = decodeAbiParameters([{ type: "uint24" }, { type: "int24" }, { type: "address" }, { type: "uint160" }, { type: "int24" }], l.data);
+    return keepsV4Pool(topicAddr(l.topics[2]), topicAddr(l.topics[3]), hooks);
   });
   // Liquidity and price of every listed pool; all pools with liquidity are kept, plus up to 100 empty ones for the explorer.
   const v4Ids = v4.map((l) => l.topics[1]! as Hex);
@@ -380,6 +400,11 @@ export async function readMarketState(client: PublicClient, markets: Market[], b
         { address: m.address, abi: orbioExchangeAbi, functionName: "feeBps" },
         { address: m.address, abi: orbioExchangeAbi, functionName: "bestPrice" },
       );
+    } else if (m.kind === "texel-credits" && m.address) {
+      calls.push(
+        { address: ADDR.USDG, abi: erc20Abi, functionName: "balanceOf", args: [m.address] },
+        { address: m.address, abi: texelCreditsAbi, functionName: "operator" },
+      );
     } else if (m.kind === "priors-pool" && m.address) {
       calls.push(
         { address: m.address, abi: priorsPoolAbi, functionName: "totalAssets" },
@@ -431,6 +456,11 @@ export async function readMarketState(client: PublicClient, markets: Market[], b
           ...(paused !== undefined ? { farmPaused: String(paused) } : {}),
         },
       };
+    }
+    if (m.kind === "texel-credits") {
+      const held = g(0) as bigint | undefined;
+      const operator = g(1) as string | undefined;
+      return { ...m, state: held === undefined || operator === undefined ? {} : { usdgHeld: String(held), operator } };
     }
     if (m.kind === "priors-pool") {
       const ta = g(0) as bigint | undefined;
@@ -614,6 +644,30 @@ export function protocols(markets: Market[], stats: Record<string, number>): Pro
               description: "Credit for AI agents. Lenders deposit USDG for pool shares; every loan is backed 1:1 by a sponsor's staked shares, so a default is paid from the sponsor's stake. Shares stay in the lender's name and are withdrawn from Positions.",
               website: "https://priors.trade",
               docs: "https://github.com/priors-agents/priors",
+              source: "netrona-curated" as const,
+            },
+          },
+        ]
+      : []),
+    ...(hasContract(ADDR.TEXEL_CREDITS)
+      ? [
+          {
+            id: "texel",
+            name: "Texel",
+            category: "compute" as const,
+            integration: "supported" as const,
+            adapterIds: ["texel"],
+            actions: ["deposit" as const],
+            contracts: [
+              { address: ADDR.TEXEL_CREDITS, role: "TexelCredits" },
+              { address: getAddress("0x48c545Fdd2Ea5b286B319F03575683019C2f1EF5"), role: "Receipts" },
+              { address: getAddress("0x8722779110FC73d9d6f189843FC48F7cd04238BC"), role: "TexelEarn" },
+            ],
+            indexed: { markets: n("texel"), notes: ["Credits are bought with a plain USDG transfer from the user's own wallet, 5 to 1,000 USDG at a time, and booked by Texel to that wallet."] },
+            metadata: {
+              description: "GPU cloud and AI models paid in Texel credits. Start from any token: Netrona swaps it to USDG and your wallet pays Texel's credits contract. Texel adds the credits to the wallet that pays, and refunds unused ones there when you ask on texel.run.",
+              website: "https://texel.run",
+              docs: "https://texel.run/docs",
               source: "netrona-curated" as const,
             },
           },

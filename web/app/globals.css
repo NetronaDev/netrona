@@ -35,6 +35,7 @@
   --graph-orbio: #22d3ee;
   --graph-delta: #facc15;
   --graph-priors: #0ea5a4;
+  --graph-texel: #a3e635;
   /* Lettered token tiles (tokens without a mark): one pair per tile, picked from the token address */
   --tile-1-bg: #ffe4d6;
   --tile-1-fg: #9a3412;

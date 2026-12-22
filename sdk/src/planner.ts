@@ -80,13 +80,16 @@ export async function quoteEdge(client: PublicClient, reg: Registry, edge: Edge,
     return { market: m, adapter: ad, q: await ad.quote(client, edge, m, amountIn, ctx) };
   } catch (e) {
     // Adapter refusals (no liquidity, no debt, no oracle price) are plain sentences meant for the user.
-    if (edge.action === "borrow" || edge.action === "repay" || edge.action === "addLiquidity") throw new PlanError(`${ad.describe(edge, m)}: ${(e as Error).message}`);
+    if (edge.action === "borrow" || edge.action === "repay" || edge.action === "addLiquidity" || edge.adapterId === "texel") throw new PlanError(`${ad.describe(edge, m)}: ${(e as Error).message}`);
     throw e;
   }
 }
 
 /** Actions that never run through NetronaRouter (see AdapterSpec.stepwiseOnly). */
 const STEPWISE_ONLY = new Set(["borrow", "repay", "addLiquidity"]);
+/** A payment the protocol books to its sender (Texel credits): only the user's own wallet may send it. */
+const paysFromWallet = (reg: Registry, s: WorkflowSpec["branches"][number]["steps"][number]) =>
+  s.action === "deposit" && reg.markets.some((m) => m.kind === "texel-credits" && m.address?.toLowerCase() === s.vault.toLowerCase());
 
 /** Best path for a swap step: quote every candidate path (max 2 hops) and keep the highest output. */
 export async function bestSwapPath(
@@ -231,6 +234,10 @@ async function planOnce(
   let mode: "atomic" | "stepwise" = wf.settings.mode === "auto" ? (dep ? "atomic" : "stepwise") : wf.settings.mode;
   if (mode === "atomic" && wf.branches.some((b) => b.steps.some((s) => STEPWISE_ONLY.has(s.action)))) {
     warnings.push("Borrow, repay and adding liquidity run step by step from your wallet, so this workflow runs stepwise.");
+    mode = "stepwise";
+  }
+  if (mode === "atomic" && wf.branches.some((b) => b.steps.some((s) => paysFromWallet(reg, s)))) {
+    warnings.push("Texel adds credits to the wallet that pays, so this workflow runs step by step from your wallet.");
     mode = "stepwise";
   }
   if (mode === "atomic" && !dep) {
@@ -490,6 +497,8 @@ export function describePlan(reg: Registry, p: ExecutionPlan): string[] {
         ? `· At least ${fmt(reg, b.finalToken, b.minFinal)}`
         : delta
           ? `· Ends as about ${trim(formatUnits(b.expectedFinal, 18))} shares of ${marketLabel(reg, last.market)}, staked in its farm for you`
+          : last.market.kind === "texel-credits"
+            ? `· Pays ${fmt(reg, last.edge.tokenIn, last.amountIn)} for Texel credits, added by Texel to your wallet's account`
           : priors
             ? `· Ends as about ${trim(formatUnits(b.expectedFinal, 6))} shares of the ${marketLabel(reg, last.market)}, lent in your name`
           : `· Ends as a lending position worth ${fmt(reg, last.edge.tokenIn, b.expectedFinal)}`,

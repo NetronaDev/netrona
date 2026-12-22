@@ -7,6 +7,7 @@ export const erc20Abi = parseAbi([
   "function totalSupply() view returns (uint256)",
   "function balanceOf(address) view returns (uint256)",
   "function allowance(address,address) view returns (uint256)",
+  "function transfer(address,uint256) returns (bool)",
   "function approve(address,uint256) returns (bool)",
   "event Transfer(address indexed from, address indexed to, uint256 value)",
 ]);
@@ -54,6 +55,9 @@ export const deltaVaultAbi = parseAbi([
   "function deposit(uint256 amount0Desired, uint256 amount1Desired, uint256 amount0Min, uint256 amount1Min, address to) returns (uint256 shares)",
   "function withdraw(uint256 shares, uint256 amount0Min, uint256 amount1Min, address to) returns (uint256 amount0, uint256 amount1)",
 ]);
+
+/** TexelCredits (texel.run), Sourcify exact_match, checked 2026-12-22. Payments are plain USDG transfers. */
+export const texelCreditsAbi = parseAbi(["function usdg() view returns (address)", "function operator() view returns (address)"]);
 
 /** Priors CreditPoolV2 (priors.trade), Sourcify exact_match, checked 2026-12-21. Lender side only. */
 export const priorsPoolAbi = parseAbi([

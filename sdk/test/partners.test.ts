@@ -19,7 +19,7 @@ afterEach(() => {
 describe("partner switch", () => {
   it("knows the partners from the Pons token list", async () => {
     const { PARTNER_IDS } = await load("");
-    expect([...PARTNER_IDS].sort()).toEqual(["priors", "raeto"]);
+    expect([...PARTNER_IDS].sort()).toEqual(["oak", "offrouter", "priors", "raeto", "texel"]);
   });
 
   describe("with every partner switched off", () => {
@@ -27,8 +27,7 @@ describe("partner switch", () => {
       const { CORE_TOKENS, HIDDEN_PARTNER_TOKENS, partnerOn } = await load("");
       expect(partnerOn("priors")).toBe(false);
       const symbols = CORE_TOKENS.map((t) => t.symbol);
-      expect(symbols).not.toContain("PRIORS");
-      expect(symbols).not.toContain("RAETO");
+      for (const s of ["PRIORS", "RAETO", "OFFROUTER", "OAK", "TEXEL"]) expect(symbols).not.toContain(s);
       expect(symbols).toContain("NTR");
       for (const t of CORE_TOKENS) expect(HIDDEN_PARTNER_TOKENS.has(t.address.toLowerCase())).toBe(false);
     });
@@ -44,6 +43,17 @@ describe("partner switch", () => {
     });
   });
 
+  it("keeps the launch pool of a switched-off partner in discovery, and none of its other pools", async () => {
+    await load("");
+    const { keepsV4Pool } = await import("../src/discovery/build");
+    const { ADDR } = await import("../src/chain");
+    for (const s of ["RAETO", "OFFROUTER", "OAK", "TEXEL"]) expect(keepsV4Pool(ETH, addressOf(s), ADDR.PONS_V2_HOOK)).toBe(true);
+    expect(keepsV4Pool(ADDR.USDG, addressOf("PRIORS"), ADDR.PONS_V2_HOOK)).toBe(true);
+    expect(keepsV4Pool(ETH, addressOf("OAK"), ETH)).toBe(false);
+    expect(keepsV4Pool(ETH, "0x00000000000000000000000000000000000000aa", ADDR.PONS_V2_HOOK)).toBe(false);
+    expect(keepsV4Pool(ETH, ADDR.USDG, ETH)).toBe(true);
+  });
+
   describe("with one partner switched on", () => {
     it("lists that partner's token and keeps the other one out", async () => {
       const { CORE_TOKENS, HIDDEN_PARTNER_TOKENS, partnerOn } = await load(" Priors ");
@@ -52,7 +62,7 @@ describe("partner switch", () => {
       const symbols = CORE_TOKENS.map((t) => t.symbol);
       expect(symbols).toContain("PRIORS");
       expect(symbols).not.toContain("RAETO");
-      expect([...HIDDEN_PARTNER_TOKENS]).toEqual([addressOf("RAETO")]);
+      expect([...HIDDEN_PARTNER_TOKENS]).toEqual(["RAETO", "OFFROUTER", "OAK", "TEXEL"].map(addressOf));
     });
 
     it("shows that partner's protocol and markets, and still hides the other one", async () => {

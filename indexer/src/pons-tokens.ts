@@ -34,10 +34,16 @@ const ORBIO = getAddress("0xaa07a0e9209e16ac99708c3ec70159c6ef3128a3");
  * Tokens of projects Netrona works with. Each still passes checks 1 and 3 to 5.
  * PRIORS: Priors (priors.trade), launched on the Pons v2 hook against USDG.
  * RAETO: Raeto (raeto.cc), launched on the Pons v2 hook against ETH.
+ * OFFROUTER: OffRouter (offrouter.org), launched on the Pons v2 hook against ETH.
+ * OAK: Oak Agent Kit (oakagentkit.org), launched on the Pons v2 hook against ETH.
+ * TEXEL: Texel (texel.run), launched on the Pons v2 hook against ETH.
  */
 const PARTNERS: Record<string, string> = {
   [getAddress("0xeDBf91223639800BCd5756815CAf908Df3b890bE")]: "Priors",
   [getAddress("0x72bE1277E198D0C476869253Cb4E62807e14533c")]: "Raeto",
+  [getAddress("0x47b537f7c2c2183967fE5ba883291B8ADA490dB6")]: "OffRouter",
+  [getAddress("0x6511c233790Ec10f7d673c64DC82C3F941D57828")]: "Oak",
+  [getAddress("0x0ddcab9ae04bda0c87ecc1640636fa11e8e613e8")]: "Texel",
 };
 /** Uniswap V3 pools used to price a quote token in USDG: ORBIO/USDG 1% and WETH/USDG 0.05%. */
 const USD_POOL: Record<string, Address> = {

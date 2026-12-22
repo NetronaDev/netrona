@@ -37,7 +37,12 @@ function gateV4(reg: Registry): Registry {
 /** A partner left out of NEXT_PUBLIC_PARTNERS stays in the registry but is not served: its protocol and markets drop out. */
 function gatePartners(reg: Registry): Registry {
   if (!reg.protocols.some(hiddenByPartner) && !reg.markets.some(hiddenByPartner)) return reg;
-  return { ...reg, protocols: reg.protocols.filter((p) => !hiddenByPartner(p)), markets: reg.markets.filter((m) => !hiddenByPartner(m)) };
+  const markets = reg.markets.filter((m) => !hiddenByPartner(m));
+  // market counts cover what is served, not the hidden pools
+  const count = new Map<string, number>();
+  for (const m of markets) count.set(m.protocolId, (count.get(m.protocolId) ?? 0) + 1);
+  const protocols = reg.protocols.filter((p) => !hiddenByPartner(p)).map((p) => ({ ...p, indexed: { ...p.indexed, markets: count.get(p.id) ?? 0 } }));
+  return { ...reg, protocols, markets };
 }
 
 /** Every gate a served registry passes. */

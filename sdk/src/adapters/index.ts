@@ -8,10 +8,12 @@ import { uniswapV4PonsAdapter, uniswapV4PonsV2Adapter } from "./uniswapV4Pons";
 import { orbioExchangeAdapter } from "./orbioExchange";
 import { deltaAdapter } from "./delta";
 import { priorsAdapter } from "./priors";
+import { texelAdapter } from "./texel";
 
 export type { AdapterSpec, DirectParams, DirectTx, AdapterConstraints, RouterLeg } from "./types";
-export { uniswapV3Adapter, uniswapV4Adapter, uniswapV4PonsAdapter, uniswapV4PonsV2Adapter, orbioExchangeAdapter, erc4626Adapter, morphoBlueAdapter, deltaAdapter, priorsAdapter };
+export { uniswapV3Adapter, uniswapV4Adapter, uniswapV4PonsAdapter, uniswapV4PonsV2Adapter, orbioExchangeAdapter, erc4626Adapter, morphoBlueAdapter, deltaAdapter, priorsAdapter, texelAdapter };
 export { PRIORS_EARLY_EXIT_BPS, PRIORS_MIN_HOLD, PRIORS_NAME, priorsMarket } from "./priors";
+export { TEXEL_MAX_USDG, TEXEL_MIN_USDG, TEXEL_NAME, texelMarket } from "./texel";
 export { readPriorsLend, priorsWithdrawTxs, type PriorsLend } from "./priorsPositions";
 export { deltaFullRangeAmounts, deltaLiquidityFor, deltaRatioAmounts, deltaSharesFor, deltaSwapAmount, deltaVaultName } from "./delta";
 export { deltaClaimTxs, deltaExitTxs, readDeltaStakes, type DeltaStake } from "./deltaStakes";
@@ -38,6 +40,8 @@ const REGISTRY: RegisteredAdapter[] = [
   { spec: deltaAdapter, tier: "tested", onchainKey: "deltaVaultAdapter" },
   // fork tests pass (contracts/test/ForkPriors.t.sol) against the verified CreditPoolV2
   { spec: priorsAdapter, tier: "tested", onchainKey: "priorsPoolAdapter" },
+  // wallet only: Texel credits the sender of the USDG, so there is no on-chain adapter
+  { spec: texelAdapter, tier: "tested", onchainKey: "" },
 ];
 
 export const adapters = (): RegisteredAdapter[] => REGISTRY;
