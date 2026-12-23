@@ -12,3 +12,4 @@ contracts/broadcast
 .vercel
 indexer/.state
 contracts/deployments/*-fork.json
+test-results

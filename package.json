@@ -15,9 +15,12 @@
     "test:fork": "cd contracts && forge test --match-contract ForkTest -vv",
     "dev": "pnpm --filter web dev",
     "build": "pnpm --filter web build",
+    "build:keeper": "pnpm --filter @netrona/indexer build",
     "mcp": "pnpm --filter @netrona/mcp start",
     "check:colors": "node scripts/check-colors.mjs",
-    "check:canonical": "node scripts/check-canonical.mjs"
+    "check:canonical": "node scripts/check-canonical.mjs",
+    "test:keeper-fork": "pnpm --filter @netrona/indexer test:keeper-fork",
+    "test:e2e": "pnpm --filter web test:e2e"
   },
   "pnpm": {
     "onlyBuiltDependencies": [

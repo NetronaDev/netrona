@@ -11,7 +11,9 @@
     "watch": "tsx src/discover.ts --watch",
     "keeper": "tsx src/keeper.ts",
     "keeper:testnet": "tsx src/keeper-testnet.ts",
-    "history": "tsx src/history.ts"
+    "history": "tsx src/history.ts",
+    "build": "node build.mjs",
+    "test:keeper-fork": "tsx test/keeper-fork.ts"
   },
   "dependencies": {
     "@netrona/sdk": "workspace:*",
@@ -20,6 +22,7 @@
   "devDependencies": {
     "tsx": "^4.20.0",
     "@types/node": "^22.0.0",
-    "typescript": "^5.9.0"
+    "typescript": "^5.9.0",
+    "esbuild": "^0.28.2"
   }
 }
