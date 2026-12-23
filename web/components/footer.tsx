@@ -5,6 +5,7 @@ import { CHAIN_LOGO } from "./tokens";
 import { short } from "@/lib/format";
 import { deployment } from "@/lib/server/data";
 import { flags, site } from "@/lib/config";
+import { TOOL_LINKS } from "@/lib/features";
 
 export function Footer() {
   const d = deployment();
@@ -48,7 +49,9 @@ export function Footer() {
             <li><Link href="/composer" className="block py-2.5 text-text-2 hover:text-text sm:inline sm:py-0">Plan builder</Link></li>
             <li><Link href="/composer?templates=1" className="block py-2.5 text-text-2 hover:text-text sm:inline sm:py-0">Starter plans</Link></li>
             {flags.automation && <li><Link href="/automation" className="block py-2.5 text-text-2 hover:text-text sm:inline sm:py-0">Automation</Link></li>}
-            <li><Link href="/marketplace" className="block py-2.5 text-text-2 hover:text-text sm:inline sm:py-0">Marketplace</Link></li>
+            {TOOL_LINKS.filter((t) => !t.soon).map((t) => (
+              <li key={t.href}><Link href={t.href} className="block py-2.5 text-text-2 hover:text-text sm:inline sm:py-0">{t.label}</Link></li>
+            ))}
           </ul>
         </div>
         <div>

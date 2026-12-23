@@ -1,8 +1,8 @@
 import { flags } from "./config";
 
 /**
- * The five post-launch features. One list feeds the home "Coming soon" section, the /soon page, the nav and each
- * feature's own page, so turning a flag on moves the feature from "Coming soon" to "New" everywhere at once.
+ * The five post-launch features. One list feeds the home tools section, the /soon page, the Tools menu and each
+ * feature's own page, so turning a flag on moves the feature from "Coming soon" to live everywhere at once.
  */
 export type FeatureId = "say" | "guard" | "strategies" | "timeMachine" | "rotator";
 
@@ -90,3 +90,26 @@ export const FEATURES: Feature[] = [
 export const feature = (id: FeatureId) => FEATURES.find((f) => f.id === id)!;
 export const anyLive = FEATURES.some((f) => f.live);
 export const allLive = FEATURES.every((f) => f.live);
+
+/** "A", "A and B", "A, B and C". */
+const listed = (names: string[]) => (names.length < 2 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`);
+const liveNames = FEATURES.filter((f) => f.live).map((f) => f.name);
+const soonNames = FEATURES.filter((f) => !f.live).map((f) => f.name);
+
+/** Headings for the tools section and /soon, true to whatever the flags say. */
+export const toolsCopy = {
+  eyebrow: anyLive ? "Tools" : "Coming soon",
+  title: anyLive ? "More ways to use a plan." : "On the workbench.",
+  metaTitle: anyLive ? "Tools" : "Coming soon",
+  summary: [liveNames.length ? `${listed(liveNames)} ${liveNames.length > 1 ? "are" : "is"} live.` : "", soonNames.length ? `${listed(soonNames)} ${soonNames.length > 1 ? "are" : "is"} coming soon.` : ""].filter(Boolean).join(" "),
+};
+
+export type ToolLink = { href: string; label: string; soon: boolean };
+
+/** The Tools menu: what can be used now first, then what is still to come. */
+export const TOOL_LINKS: ToolLink[] = [
+  ...FEATURES.filter((f) => f.live).map((f) => ({ href: f.href, label: f.name, soon: false })),
+  // the marketplace has no page to show while its flag is off
+  ...(flags.marketplace ? [{ href: "/marketplace", label: "Marketplace", soon: false }] : []),
+  ...FEATURES.filter((f) => !f.live).map((f) => ({ href: f.href, label: f.name, soon: true })),
+];

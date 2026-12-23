@@ -12,7 +12,7 @@ import { TokenCA } from "@/components/token-ca";
 import { ProtocolIcon, TokenIcon } from "@/components/tokens";
 import { CodeBlock } from "@/components/code-block";
 import { FeatureCards } from "@/components/features/soon";
-import { allLive } from "@/lib/features";
+import { toolsCopy } from "@/lib/features";
 import { protocolGraph, getRegistry, deployment, indexMeta, snapshotMeta } from "@/lib/server/data";
 import { short } from "@/lib/format";
 
@@ -305,15 +305,15 @@ export default async function Home() {
         </div>
       </section>
 
-      {/* Coming soon */}
+      {/* Tools */}
       <section className="mx-auto max-w-[1280px] px-4 pb-20 sm:px-6">
         <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="eyebrow mb-3">{allLive ? "New" : "Coming soon"}</p>
-            <h2 className="display text-[40px] sm:text-[48px]">{allLive ? "Just switched on." : "On the workbench."}</h2>
+            <p className="eyebrow mb-3">{toolsCopy.eyebrow}</p>
+            <h2 className="display text-[40px] sm:text-[48px]">{toolsCopy.title}</h2>
           </div>
           <Link href="/soon" className="inline-flex min-h-11 items-center gap-1.5 text-[14px] text-accent hover:text-accent-ink sm:min-h-0">
-            See all five <Arrow />
+            See all tools <Arrow />
           </Link>
         </div>
         <FeatureCards compact />
