@@ -1,10 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { ORDER_CHECK_SEC, cancelRuleTxs, decodeShare, fromShareLink, explorerAddress, explorerTx, openBudget, runRuleTx, type Rule, type WorkflowSpec } from "@netrona/sdk";
-import { useWallet } from "./wallet";
+import { ORDER_CHECK_SEC, canRunRule, cancelRuleTxs, decodeShare, fromShareLink, explorerAddress, explorerTx, isOpenRule, isPriceOrder, openBudget, orderSide, priceGapPct, runRuleTx, type Rule, type WorkflowSpec } from "@netrona/sdk";
+import { browserClient, useWallet } from "./wallet";
 import { ConnectButton } from "./connect";
 import { TxList, useTxRunner, type RunTx } from "./tx-runner";
 import { loadSaved } from "./composer/model";
@@ -30,6 +30,13 @@ type Prepared = {
 type Slots = { held: string | null; count: number; checkSec: number; waiting: number[] };
 const KINDS: Array<[OrderKind | "plan", string]> = [["buy", "Buy lower"], ["sell", "Sell higher"], ["repeat", "Buy regularly"], ["plan", "Saved plan"]];
 
+/** How often the list is read again while an order is open and the tab is in view. */
+const POLL_MS = 15_000;
+/** The rules route answers from a 5 second cache: one more read after a transaction shows what the first one missed. */
+const AFTER_TX_MS = 6_000;
+
+type Fill = { id: number; run: number; amountIn: string; amountOut: string; tokenIn: string; tokenOut: string; tx: string; priced: boolean; eth: boolean };
+
 const UNITS = { minutes: 60, hours: 3600, days: 86_400 } as const;
 const field = "mt-1 block h-9 w-full rounded-md border border-line bg-bg px-2.5 text-[14px] text-text";
 
@@ -42,6 +49,59 @@ function when(ts: number, now: number): string {
 }
 const every = (s: number) => (s % 86_400 === 0 ? `${s / 86_400} day${s === 86_400 ? "" : "s"}` : s % 3600 === 0 ? `${s / 3600} h` : `${Math.round(s / 60)} min`);
 
+const day = (ts: number) => new Date(ts * 1000).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+
+/** A price order in the words of an order: what is paid, what comes back, and how far the price still has to move. */
+function OrderCard({ rule: r, status, due, quoted, symbol, fmt, received, vaultAsset }: { rule: RuleJson; status: string; due: boolean; quoted?: string; symbol: (a: string) => string; fmt: (raw: string, a: string | null) => string; received: (raw: string, tokenOut: string, eth: boolean) => string; vaultAsset?: string }) {
+  const side = orderSide(r.tokenIn, r.tokenOut, vaultAsset);
+  const fill = r.history[0];
+  const filled = r.runs >= r.maxRuns;
+  const open = r.active && !filled && status !== "Expired";
+  const gap = open && quoted ? priceGapPct(side, BigInt(quoted), BigInt(r.minOutPerRun)) : null;
+  const out = r.unwrapEth ? "ETH" : symbol(r.tokenOut);
+  return (
+    <>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <p className="font-mono text-[11.5px] text-text-3">
+            Order #{r.id} · {side === "buy" ? "Buy lower" : "Sell higher"}
+          </p>
+          <p className="mt-1 font-medium">{side === "buy" ? `Buy ${out}` : `Sell ${symbol(r.tokenIn)} for ${out}`}</p>
+        </div>
+        <span className={`rounded px-1.5 py-0.5 text-[12px] font-medium ${due ? "bg-accent-tint text-accent-ink" : "bg-raised text-text-2"}`}>{status}</span>
+      </div>
+      <dl className="mt-3 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-[13px]">
+        <dt className="text-text-3">You pay</dt>
+        <dd className="num">{fmt(r.amountPerRun, r.tokenIn)}</dd>
+        <dt className="text-text-3">{filled ? "You received" : "You receive"}</dt>
+        <dd className="num">{fill ? received(fill.amountOut, r.tokenOut, r.unwrapEth) : filled ? "reading the transaction" : `at least ${received(r.minOutPerRun, r.tokenOut, r.unwrapEth)}`}</dd>
+        {gap !== null && (
+          <>
+            <dt className="text-text-3">Price has to</dt>
+            <dd className="num">{gap === 0 ? "move no further, it is at your price" : `${side === "buy" ? "fall" : "rise"} ${gap < 0.1 ? "less than 0.1" : gap.toFixed(1)}% from here`}</dd>
+          </>
+        )}
+        {open && (
+          <>
+            <dt className="text-text-3">Open until</dt>
+            <dd className="num">{day(r.expiry)}</dd>
+          </>
+        )}
+        {fill && (
+          <>
+            <dt className="text-text-3">Transaction</dt>
+            <dd>
+              <a className="num text-accent hover:text-accent-ink" href={explorerTx(fill.tx)} target="_blank" rel="noreferrer">
+                {short(fill.tx, 4)}
+              </a>
+            </dd>
+          </>
+        )}
+      </dl>
+    </>
+  );
+}
+
 export function AutomationView({ tokens, automation, orders }: { tokens: Tok[]; automation: string; orders: { usdg: string; tokens: OrderToken[]; vaults: OrderVault[] } | null }) {
   const params = useSearchParams();
   const { account } = useWallet();
@@ -51,6 +111,8 @@ export function AutomationView({ tokens, automation, orders }: { tokens: Tok[]; 
     return t ? `${amount(raw, t.decimals, 6)} ${t.symbol}` : a ? `${raw} units of ${short(a, 4)}` : "a position";
   };
 
+  const received = (raw: string, tokenOut: string, eth: boolean) => (eth ? `${amount(raw, 18, 6)} ETH` : fmt(raw, tokenOut === "0x0000000000000000000000000000000000000000" ? null : tokenOut));
+
   // ------------------------------------------------------------ your rules
   const [rules, setRules] = useState<RuleJson[] | null>(null);
   const [now, setNow] = useState(() => Math.floor(Date.now() / 1000));
@@ -59,25 +121,74 @@ export function AutomationView({ tokens, automation, orders }: { tokens: Tok[]; 
   const [tick, setTick] = useState(0);
   const runner = useTxRunner();
 
+  const [runnable, setRunnable] = useState<number[]>([]);
+  const [quotes, setQuotes] = useState<Record<string, string>>({});
+  const [missed, setMissed] = useState<number | null>(null);
+  const [fills, setFills] = useState<Fill[]>([]);
+  const [visible, setVisible] = useState(true);
+  // What was already on screen for this wallet, so only a run that happens while the page is open is announced.
+  const seen = useRef<{ owner: string; runs: Set<string>; open: boolean; tick: number } | null>(null);
+
   useEffect(() => {
-    if (!account) return;
-    let live = true;
+    const sync = () => setVisible(document.visibilityState === "visible");
+    sync();
+    document.addEventListener("visibilitychange", sync);
+    return () => document.removeEventListener("visibilitychange", sync);
+  }, []);
+
+  useEffect(() => {
+    setRules(null);
+    setSlots(null);
+    setRunnable([]);
+    setQuotes({});
+    setMissed(null);
+    setFills([]);
     setRulesErr(null);
-    fetch(`/api/v1/automation/rules?owner=${account}`)
-      .then(async (r) => {
+    seen.current = null;
+  }, [account]);
+
+  // Reads the list, then again every POLL_MS while an order is open. A hidden tab reads nothing until it is back.
+  useEffect(() => {
+    if (!account || (!visible && seen.current?.owner === account)) return;
+    let live = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const load = async () => {
+      const afterTx = tick > 0 && seen.current?.tick !== tick;
+      try {
+        const r = await fetch(`/api/v1/automation/rules?owner=${account}`);
         const j = await r.json();
         if (!r.ok) throw new Error(j?.error?.message ?? "Rules could not be read.");
-        if (live) {
-          setRules(j.rules);
-          setSlots(j.slots ?? null);
-          setNow(j.now);
+        if (!live) return;
+        const list = j.rules as RuleJson[];
+        const prev = seen.current?.owner === account ? seen.current : null;
+        const runs = new Set(list.flatMap((x) => x.history.map((h) => `${x.id}:${h.run}`)));
+        if (prev) {
+          const fresh = list.flatMap((x) => x.history.filter((h) => !prev.runs.has(`${x.id}:${h.run}`)).map((h) => ({ id: x.id, run: h.run, amountIn: h.amountIn, amountOut: h.amountOut, tokenIn: x.tokenIn, tokenOut: x.tokenOut, tx: h.tx, priced: isPriceOrder(x as never), eth: x.unwrapEth })));
+          if (fresh.length) setFills((cur) => [...fresh, ...cur].slice(0, 5));
+          for (const k of prev.runs) runs.add(k);
         }
-      })
-      .catch((e) => live && setRulesErr((e as Error).message));
+        // a run the contract counts but whose event has not been read yet keeps the list reading until it shows
+        const open = list.some((x) => isOpenRule(x, j.now) || x.history.length < x.runs);
+        seen.current = { owner: account, runs, open, tick };
+        setRules(list);
+        setSlots(j.slots ?? null);
+        setRunnable(j.runnable ?? []);
+        setQuotes(j.quotes ?? {});
+        setNow(j.now);
+        setRulesErr(null);
+      } catch (e) {
+        if (!live) return;
+        setRulesErr((e as Error).message);
+      }
+      const wait = afterTx ? AFTER_TX_MS : seen.current?.open ? POLL_MS : 0;
+      if (wait && document.visibilityState === "visible") timer = setTimeout(() => void load(), wait);
+    };
+    void load();
     return () => {
       live = false;
+      clearTimeout(timer);
     };
-  }, [account, tick]);
+  }, [account, tick, visible]);
 
   useEffect(() => {
     const t = setInterval(() => setNow((n) => n + 1), 1000);
@@ -161,6 +272,18 @@ export function AutomationView({ tokens, automation, orders }: { tokens: Tok[]; 
             )}
           </p>
         )}
+        {fills.length > 0 && (
+          <ul className="mb-3 space-y-2" role="status">
+            {fills.map((f) => (
+              <li key={f.tx + f.id} className="rounded-xl border border-line-strong bg-accent-tint px-4 py-3 text-[14px] text-accent-ink">
+                {f.priced ? `Order #${f.id} filled` : `Run ${f.run} of rule #${f.id} done`}: you received <span className="num font-medium">{received(f.amountOut, f.tokenOut, f.eth)}</span>.{" "}
+                <a className="underline" href={explorerTx(f.tx)} target="_blank" rel="noreferrer">
+                  View transaction
+                </a>
+              </li>
+            ))}
+          </ul>
+        )}
         {!account ? (
           <div className="rounded-xl border border-line bg-card p-6 text-[14px] text-text-2">
             <p className="mb-3">Connect a wallet to see and manage your rules.</p>
@@ -182,52 +305,68 @@ export function AutomationView({ tokens, automation, orders }: { tokens: Tok[]; 
             {rules.map((r) => {
               const due = r.active && r.runs < r.maxRuns && now >= r.dueAt && now <= r.expiry;
               const waiting = due && !!slots?.waiting.includes(r.id);
-              const watching = due && !waiting && r.maxRuns === 1 && r.minOutPerRun !== "0";
-              const status = waiting ? "Waiting for a slot" : watching ? "Open, watching the price" : !r.active ? (r.runs >= r.maxRuns ? "Finished" : "Cancelled") : now > r.expiry ? "Expired" : due ? "Due now" : `Next run ${when(r.dueAt, now)}`;
+              const priced = isPriceOrder(r as never);
+              const watching = due && !waiting && priced;
+              const canRun = due && (!priced || runnable.includes(r.id));
+              const status = waiting ? "Waiting for a slot" : watching ? "Open, watching the price" : !r.active ? (r.runs >= r.maxRuns ? (priced ? "Filled" : "Finished") : "Cancelled") : now > r.expiry ? "Expired" : due ? "Due now" : `Next run ${when(r.dueAt, now)}`;
               return (
                 <li key={r.id} className="rounded-xl border border-line bg-card p-5">
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div>
-                      <p className="font-mono text-[11.5px] text-text-3">Rule #{r.id}</p>
-                      <p className="mt-1 font-medium">
-                        {fmt(r.amountPerRun, r.tokenIn)} into {r.tokenOut === "0x0000000000000000000000000000000000000000" ? "a position" : tok(r.tokenOut)?.symbol ?? short(r.tokenOut, 4)}
-                        {r.maxRuns > 1 ? `, every ${every(r.interval)}` : ""}
-                      </p>
+                  {priced ? (
+                    <OrderCard rule={r} status={status} due={due} quoted={quotes[r.id]} symbol={(a) => tok(a)?.symbol ?? short(a, 4)} fmt={fmt} received={received} vaultAsset={orders?.vaults.find((v) => v.address.toLowerCase() === r.tokenOut.toLowerCase())?.asset} />
+                  ) : (
+                    <>
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div>
+                        <p className="font-mono text-[11.5px] text-text-3">Rule #{r.id}</p>
+                        <p className="mt-1 font-medium">
+                          {fmt(r.amountPerRun, r.tokenIn)} into {r.tokenOut === "0x0000000000000000000000000000000000000000" ? "a position" : tok(r.tokenOut)?.symbol ?? short(r.tokenOut, 4)}
+                          {r.maxRuns > 1 ? `, every ${every(r.interval)}` : ""}
+                        </p>
+                      </div>
+                      <span className={`rounded px-1.5 py-0.5 text-[12px] font-medium ${due ? "bg-accent-tint text-accent-ink" : "bg-raised text-text-2"}`}>{status}</span>
                     </div>
-                    <span className={`rounded px-1.5 py-0.5 text-[12px] font-medium ${due ? "bg-accent-tint text-accent-ink" : "bg-raised text-text-2"}`}>{status}</span>
-                  </div>
-                  <dl className="mt-3 grid grid-cols-2 gap-y-1 text-[12.5px] sm:grid-cols-4">
-                    <dt className="text-text-3">Runs</dt>
-                    <dd className="num">
-                      {r.runs} of {r.maxRuns}
-                    </dd>
-                    <dt className="text-text-3">Minimum per run</dt>
-                    <dd className="num">{r.tokenOut === "0x0000000000000000000000000000000000000000" ? "none" : fmt(r.minOutPerRun, r.tokenOut)}</dd>
-                    <dt className="text-text-3">Ends</dt>
-                    <dd className="num">{new Date(r.expiry * 1000).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}</dd>
-                    <dt className="text-text-3">Route</dt>
-                    <dd>{r.steps.length} step{r.steps.length > 1 ? "s" : ""}</dd>
-                  </dl>
-                  {r.history.length > 0 && (
-                    <ul className="mt-3 space-y-0.5 text-[12.5px] text-text-2">
-                      {r.history.map((h) => (
-                        <li key={h.tx}>
-                          Run {h.run}: {fmt(h.amountIn, r.tokenIn)} → {fmt(h.amountOut, r.tokenOut === "0x0000000000000000000000000000000000000000" ? null : r.tokenOut)} ·{" "}
-                          <a className="num text-accent hover:text-accent-ink" href={explorerTx(h.tx)} target="_blank" rel="noreferrer">
-                            {short(h.tx, 4)}
-                          </a>
-                        </li>
-                      ))}
-                    </ul>
+                    <dl className="mt-3 grid grid-cols-2 gap-y-1 text-[12.5px] sm:grid-cols-4">
+                      <dt className="text-text-3">Runs</dt>
+                      <dd className="num">
+                        {r.runs} of {r.maxRuns}
+                      </dd>
+                      <dt className="text-text-3">Minimum per run</dt>
+                      <dd className="num">{r.tokenOut === "0x0000000000000000000000000000000000000000" ? "none" : fmt(r.minOutPerRun, r.tokenOut)}</dd>
+                      <dt className="text-text-3">Ends</dt>
+                      <dd className="num">{new Date(r.expiry * 1000).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}</dd>
+                      <dt className="text-text-3">Route</dt>
+                      <dd>{r.steps.length} step{r.steps.length > 1 ? "s" : ""}</dd>
+                    </dl>
+                    {r.history.length > 0 && (
+                      <ul className="mt-3 space-y-0.5 text-[12.5px] text-text-2">
+                        {r.history.map((h) => (
+                          <li key={h.tx}>
+                            Run {h.run}: {fmt(h.amountIn, r.tokenIn)} → {fmt(h.amountOut, r.tokenOut === "0x0000000000000000000000000000000000000000" ? null : r.tokenOut)} ·{" "}
+                            <a className="num text-accent hover:text-accent-ink" href={explorerTx(h.tx)} target="_blank" rel="noreferrer">
+                              {short(h.tx, 4)}
+                            </a>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    </>
                   )}
+                  {missed === r.id && r.active && <p className="mt-3 text-[12.5px] text-text-2">The run would not go through right now, so nothing was sent to your wallet. The order stays open.</p>}
                   {r.active && (
                     <div className="mt-4 flex flex-wrap gap-2">
-                      {due && (
+                      {canRun && (
                         <button
                           disabled={runner.running}
                           onClick={async () => {
                             const steps = r.steps.map((s) => ({ ...s, minOut: BigInt(s.minOut) })) as never;
-                            if (await runner.run([{ label: `Run rule #${r.id} now`, ...runRuleTx(dep, { id: r.id, steps }) }])) setTick((t) => t + 1);
+                            // the price can move between two reads: ask the chain again before asking for a signature
+                            setMissed(null);
+                            if (priced && !(await canRunRule(browserClient(), dep, { id: r.id, steps }, account))) {
+                              setMissed(r.id);
+                              setRunnable((cur) => cur.filter((id) => id !== r.id));
+                              return;
+                            }
+                            if (await runner.run([{ label: `Run ${priced ? "order" : "rule"} #${r.id} now`, ...runRuleTx(dep, { id: r.id, steps }) }])) setTick((t) => t + 1);
                           }}
                           className="h-8 rounded-md bg-accent px-3 text-[13px] font-medium text-on-accent hover:bg-accent-ink disabled:opacity-50"
                         >
@@ -237,7 +376,8 @@ export function AutomationView({ tokens, automation, orders }: { tokens: Tok[]; 
                       <button
                         disabled={runner.running}
                         onClick={async () => {
-                          if (await runner.run(cancelRuleTxs(dep, { id: r.id, tokenIn: r.tokenIn as never }, openBudget(rules as never, r.tokenIn, now, r.id)))) setTick((t) => t + 1);
+                          const txs = cancelRuleTxs(dep, { id: r.id, tokenIn: r.tokenIn as never }, openBudget(rules as never, r.tokenIn, now, r.id));
+                          if (await runner.run(priced ? txs.map((t, i) => (i === 0 ? { ...t, label: "Cancel the order" } : t)) : txs)) setTick((t) => t + 1);
                         }}
                         className="h-8 rounded-md border border-line-strong px-3 text-[13px] text-text-2 hover:text-text disabled:opacity-50"
                       >

@@ -130,6 +130,23 @@ export function runRuleTx(dep: Deployment, rule: Pick<Rule, "id" | "steps">): Tx
   return { to: dep.automation, data: encodeFunctionData({ abi: netronaAutomationAbi, functionName: "run", args: [BigInt(rule.id), rule.steps] }), value: 0n };
 }
 
+/** One run with a minimum output: the minimum is its price, and it waits until the market pays it. */
+export const isPriceOrder = (r: Pick<Rule, "maxRuns" | "minOutPerRun">): boolean => r.maxRuns === 1 && BigInt(r.minOutPerRun) > 0n;
+
+/**
+ * Whether `run` would succeed now, asked of the chain without sending anything. False when it reverts, and also when
+ * the question could not be asked: a run nobody could check is not offered.
+ */
+export async function canRunRule(client: PublicClient, dep: Deployment, rule: Pick<Rule, "id" | "steps">, caller: Address): Promise<boolean> {
+  try {
+    const { to, data } = runRuleTx(dep, rule);
+    await client.call({ account: caller, to, data });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Cancel, then set the allowance to what the owner's other open rules still need: zero when there are none. */
 export function cancelRuleTxs(dep: Deployment, rule: Pick<Rule, "id" | "tokenIn">, otherBudget = 0n): Array<TxRequest & { label: string }> {
   if (!dep.automation) throw new Error("Netrona Automation is not deployed on this network.");

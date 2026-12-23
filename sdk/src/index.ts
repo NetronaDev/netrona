@@ -54,6 +54,7 @@ export * from "./features/strategy";
 export * from "./ntr/access";
 export * from "./ntr/contracts";
 export * from "./ntr/orders";
+export * from "./ntr/orderView";
 export * from "./ntr/sealed";
 export * from "./ntr/coin";
 export * from "./ntr/supply";
