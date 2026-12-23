@@ -63,7 +63,8 @@
     "build": "tsup",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "prepublishOnly": "pnpm build && pnpm test"
+    "prepublishOnly": "pnpm build && pnpm test",
+    "prepack": "tsup"
   },
   "dependencies": {
     "viem": "^2.38.0",

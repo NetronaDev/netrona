@@ -1,3 +1,4 @@
+#!/usr/bin/env node
 /**
  * Netrona MCP server (stdio). Gives agents the same tools the site uses: discovery, the protocol graph, routes,
  * workflow building, validation, planning with simulation, and unsigned transactions.

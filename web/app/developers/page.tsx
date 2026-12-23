@@ -199,9 +199,23 @@ const PLAN_SAMPLE = `curl -X POST ${site.url}/api/v1/workflows/plan \\
     }
   }'`;
 
+const REPO = "https://github.com/NetronaDev/netrona";
+
+const CLONE_STEPS = `git clone ${REPO}
+cd netrona
+pnpm install`;
+
+const SDK_INSTALL = `# in the netrona folder
+pnpm --filter @netrona/sdk build
+cd sdk
+pnpm pack --pack-destination ../..
+
+# in your app, a folder beside netrona
+npm i ../netrona-sdk-0.1.0.tgz viem`;
+
 const SDK_SAMPLE = `import { createNetronaClient, buildGraph, findPaths,
   planWorkflow, simulatePlan } from "@netrona/sdk";
-import registry from "@netrona/sdk/registry";
+import registry from "@netrona/sdk/registry" with { type: "json" };
 
 const client = createNetronaClient();
 const graph = buildGraph(registry);
@@ -228,7 +242,7 @@ registerAdapter(myDex); // community tier`;
 
 const MCP_SAMPLE = `{
   "mcpServers": {
-    "netrona": { "command": "pnpm", "args": ["--dir", "/path/to/netrona", "mcp"] }
+    "netrona": { "command": "pnpm", "args": ["--silent", "--dir", "/full/path/to/netrona", "mcp"] }
   }
 }`;
 
@@ -350,6 +364,11 @@ export default function Developers() {
             Built on viem, and identical to what powers this site: protocol
             data, adapters, path search, planning, eth_simulateV1 simulation and position reads.
           </SectionTitle>
+          <p className="mb-2 text-[13px] text-text-3">Get the code. You need Node 20 or newer and pnpm.</p>
+          <CodeBlock code={CLONE_STEPS} />
+          <p className="mb-2 mt-4 text-[13px] text-text-3">Add the SDK to your app:</p>
+          <CodeBlock code={SDK_INSTALL} />
+          <p className="mb-2 mt-4 text-[13px] text-text-3">Then, in an ES module such as plan.mjs:</p>
           <CodeBlock code={SDK_SAMPLE} />
         </div>
         <div className="min-w-0">
@@ -397,9 +416,8 @@ export default function Developers() {
 
       <section>
         <SectionTitle id="mcp" eyebrow="Agents" title="MCP server">
-          A stdio server that any MCP client can launch. Start it with{" "}
-          <code className="font-mono text-text">pnpm mcp</code> in the
-          repository, or point your client config at it. The agent looks
+          A stdio server that any MCP client can launch. Clone the repository,
+          run <code className="font-mono text-text">pnpm install</code>, then point your client config at it. The agent looks
           things up, drafts a plan and readies the transactions; a person signs
           them in their own wallet.
         </SectionTitle>
@@ -413,7 +431,11 @@ export default function Developers() {
             </div>
           ))}
         </div>
-        <p className="mb-2 mt-6 text-[13px] text-text-3">Example client config:</p>
+        <p className="mb-2 mt-6 text-[13px] text-text-3">Get the code:</p>
+        <CodeBlock code={CLONE_STEPS} />
+        <p className="mb-2 mt-4 text-[13px] text-text-3">
+          Client config, with <code className="font-mono">/full/path/to/netrona</code> replaced by the folder the clone made:
+        </p>
         <CodeBlock code={MCP_SAMPLE} />
         {flags.ntr && (
           <p className="mt-4 text-[14px] text-text-2">
