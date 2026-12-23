@@ -8,6 +8,8 @@ const config: NextConfig = {
     ? { output: "standalone" as const, outputFileTracingRoot: path.join(__dirname, "..") }
     : {}),
   transpilePackages: ["@netrona/sdk"],
+  // The release folder on the server is read only: regenerated pages stay in memory instead of failing to write (ENOENT).
+  experimental: { isrFlushToDisk: false },
   poweredByHeader: false,
   images: { formats: ["image/avif", "image/webp"] },
   // Old hosts send every page to the same path on the main site (308). /api/* keeps answering there for existing API and MCP users.

@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../web", import.meta.url));
 // globals.css holds the tokens; layout.tsx sets the theme-color meta; the OG image and the dev wallet icon are generated images, not UI styles.
-const allowed = new Set(["app/globals.css", "app/layout.tsx", "app/opengraph-image.tsx", "components/dev-wallet.ts"]);
+const allowed = new Set(["app/globals.css", "app/layout.tsx", "lib/server/og.tsx", "components/dev-wallet.ts"]);
 const hex = /(?<![&\w])#[0-9a-fA-F]{3,8}\b/g;
 const bad = [];
 
