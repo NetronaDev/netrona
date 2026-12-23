@@ -237,13 +237,19 @@ const NTR_SECTION = {
         <strong>1,000,000 NTR</strong> features one of your published workflows.
       </p>
       <p>
+        A wallet with <strong>1,000,000 NTR</strong> holds{" "}
+        <strong>Netrona Pass</strong>: the keeper simulates its open orders every
+        10 seconds instead of every 60, so an order fills sooner after the route
+        returns its price.
+      </p>
+      <p>
         NTR is also paid and locked through contracts you call yourself: a tip
         or a sealed plan goes from your wallet to its author, and a lock in{" "}
         <code>NetronaLock</code> stands behind a coin or a strategy vault until
         you start its 7 day notice.
       </p>
       <p>
-        <Link href="/ntr" className="text-accent hover:text-accent-ink">
+        <Link href="/pass" className="text-accent hover:text-accent-ink">
           See what your wallet opens
         </Link>{" "}
         or read the{" "}

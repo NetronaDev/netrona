@@ -140,7 +140,7 @@ export function MarketplaceView() {
             <h2 className="display text-[28px]">Featured</h2>
             <p className="text-[13px] text-text-3">
               The newest plans from authors who hold NTR, one per 1,000,000.{" "}
-              <Link href="/ntr" className="text-accent hover:text-accent-ink">
+              <Link href="/pass" className="text-accent hover:text-accent-ink">
                 Feature yours
               </Link>
             </p>

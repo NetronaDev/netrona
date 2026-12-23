@@ -1,5 +1,5 @@
 import { getAddress, isAddress } from "viem";
-import { API_PER_MINUTE, COIN_LOCK_NTR, FEATURED, NTR_UNIT, ORDER_SLOTS, RPC_PER_MINUTE, SAY_PER_DAY, coreToken, ntrAccess, readLocksOf, readNtrSupply } from "@netrona/sdk";
+import { API_PER_MINUTE, COIN_LOCK_NTR, FEATURED, NTR_UNIT, ORDER_CHECK_SEC, ORDER_SLOTS, PASS_NTR, RPC_PER_MINUTE, SAY_PER_DAY, coreToken, ntrAccess, readLocksOf, readNtrSupply } from "@netrona/sdk";
 import { apiError, deployment, json, shared } from "@/lib/server/data";
 import { featureOff } from "@/lib/server/features";
 import { heldBy, keysOn, ntrContracts, ntrToken } from "@/lib/server/ntr";
@@ -34,6 +34,7 @@ export async function GET(req: Request) {
         contracts: { lock: c.ntrLock ?? null, workflowPay: c.workflowPay ?? null, feeBurner: c.feeBurner ?? null },
         supply,
         unit: NTR_UNIT,
+        pass: { ntr: PASS_NTR, orderCheckSec: ORDER_CHECK_SEC },
         limits: { orders: ORDER_SLOTS, sayPerDay: SAY_PER_DAY, apiPerMinute: API_PER_MINUTE, rpcPerMinute: RPC_PER_MINUTE, featured: FEATURED, coinLock: COIN_LOCK_NTR },
         keys: keysOn(),
         wallet: wallet ? { address: wallet, balance: held, ...ntrAccess(held), locks: locks.map((l) => ({ ...l, symbol: coreToken(l.subject)?.symbol ?? null })) } : null,

@@ -7,7 +7,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   const pages = ["", "/composer", "/explorer", "/explorer/families", "/graph", "/portfolio", "/developers", "/docs"];
   if (flags.marketplace) pages.push("/marketplace");
   if (flags.automation) pages.push("/automation");
-  if (flags.ntr) pages.push("/ntr", "/tokenomics");
+  if (flags.ntr) pages.push("/pass", "/tokenomics");
   if (flags.sayIt) pages.push("/say");
   if (flags.positionGuard) pages.push("/guard");
   if (flags.strategyVaults) pages.push("/strategies");

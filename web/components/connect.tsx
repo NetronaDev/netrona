@@ -5,6 +5,8 @@ import { Smartphone } from "lucide-react";
 import { useWallet } from "./wallet";
 import { STROKE } from "./icons";
 import { short } from "@/lib/format";
+import { usePass } from "./ntr/use-pass";
+import { flags } from "@/lib/config";
 
 /**
  * Browser wallets come from EIP-6963. A wallet app on a phone connects through WalletConnect (a QR code on desktop,
@@ -13,6 +15,7 @@ import { short } from "@/lib/format";
  */
 export function ConnectButton({ compact = false }: { compact?: boolean }) {
   const { wallets, account, wallet, connect, connectPhone, disconnect, connecting, wrongNetwork, switchNetwork, error } = useWallet();
+  const pass = usePass(account);
   const [mobile, setMobile] = useState(false);
   const [linkCopied, setLinkCopied] = useState(false);
   useEffect(() => setMobile(/Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent))), []);
@@ -44,6 +47,7 @@ export function ConnectButton({ compact = false }: { compact?: boolean }) {
             {/* eslint-disable-next-line @next/next/no-img-element */}
             {wallet?.icon && <img src={wallet.icon} alt="" width={16} height={16} className="rounded" />}
             <span className="num whitespace-nowrap">{short(account)}</span>
+            {pass && <span className="hidden rounded bg-accent-tint px-1.5 py-0.5 text-[11.5px] text-accent-ink sm:inline">Pass</span>}
           </button>
         )}
         {menu && (
@@ -62,6 +66,11 @@ export function ConnectButton({ compact = false }: { compact?: boolean }) {
             <a className="block rounded-md px-2.5 py-2 text-[13px] hover:bg-raised" href={`/portfolio?address=${account}`}>
               Open portfolio
             </a>
+            {flags.ntr && (
+              <a className="block rounded-md px-2.5 py-2 text-[13px] hover:bg-raised" href="/pass">
+                Netrona Pass{pass ? " · open" : ""}
+              </a>
+            )}
             <button className="w-full rounded-md px-2.5 py-2 text-left text-[13px] text-down hover:bg-raised" onClick={disconnect}>
               Disconnect
             </button>

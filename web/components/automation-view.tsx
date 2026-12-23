@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { cancelRuleTxs, decodeShare, fromShareLink, explorerAddress, explorerTx, openBudget, runRuleTx, type Rule, type WorkflowSpec } from "@netrona/sdk";
+import { ORDER_CHECK_SEC, cancelRuleTxs, decodeShare, fromShareLink, explorerAddress, explorerTx, openBudget, runRuleTx, type Rule, type WorkflowSpec } from "@netrona/sdk";
 import { useWallet } from "./wallet";
 import { ConnectButton } from "./connect";
 import { TxList, useTxRunner, type RunTx } from "./tx-runner";
@@ -27,7 +27,7 @@ type Prepared = {
   error?: { message: string };
 };
 
-type Slots = { held: string | null; count: number; waiting: number[] };
+type Slots = { held: string | null; count: number; checkSec: number; waiting: number[] };
 const KINDS: Array<[OrderKind | "plan", string]> = [["buy", "Buy lower"], ["sell", "Sell higher"], ["repeat", "Buy regularly"], ["plan", "Saved plan"]];
 
 const UNITS = { minutes: 60, hours: 3600, days: 86_400 } as const;
@@ -146,11 +146,19 @@ export function AutomationView({ tokens, automation, orders }: { tokens: Tok[]; 
         <h2 className="display mb-4 text-[28px]">{orders ? "Your orders and rules" : "Your rules"}</h2>
         {orders && account && slots && (
           <p className="mb-4 text-[14px] text-text-2">
-            Netrona&apos;s keeper runs <span className="num text-text">{slots.count}</span> open order{slots.count === 1 ? "" : "s"} for this wallet, oldest first.{" "}
-            <Link href="/ntr" className="text-accent hover:text-accent-ink">
-              Each 200,000 NTR you hold adds one
-            </Link>
-            .
+            Netrona&apos;s keeper runs <span className="num text-text">{slots.count}</span> open order{slots.count === 1 ? "" : "s"} for this wallet, oldest first, and checks {slots.count === 1 ? "it" : "them"} every{" "}
+            <span className="num text-text">{slots.checkSec}</span> seconds{slots.checkSec === ORDER_CHECK_SEC.pass ? " with your Pass" : ""}. Each 200,000 NTR you hold adds one
+            {slots.checkSec === ORDER_CHECK_SEC.pass ? (
+              "."
+            ) : (
+              <>
+                , and{" "}
+                <Link href="/pass" className="text-accent hover:text-accent-ink">
+                  Netrona Pass
+                </Link>{" "}
+                checks every {ORDER_CHECK_SEC.pass} seconds.
+              </>
+            )}
           </p>
         )}
         {!account ? (

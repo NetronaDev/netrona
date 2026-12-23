@@ -1,7 +1,8 @@
 /**
  * Keeper for the Netrona automation layer. Each pass it:
  *   - runs due NetronaAutomation rules: per owner the oldest open rules first, one for every wallet and one more per
- *     200,000 NTR held, each worth at least ORDER_MIN_USD per run,
+ *     200,000 NTR held, each worth at least ORDER_MIN_USD per run; between two passes the rules of wallets with
+ *     Netrona Pass (1,000,000 NTR held) are checked again every ORDER_CHECK_SEC.pass seconds,
  *   - runs NetronaPositionGuard guards whose position is at or above its trigger LTV,
  *   - records a daily NetronaYieldRotator checkpoint for every curated vault,
  *   - rotates a NetronaYieldRotator rule into the curated vault that beats its current vault by the owner's minimum gap,
@@ -12,7 +13,7 @@
  * output, trigger, cooldown, gas price ceiling, loss limit) and pays the owner; a keeper only pays gas.
  *
  *   pnpm keeper            one pass
- *   pnpm keeper --watch    every KEEPER_INTERVAL_SEC (default 60)
+ *   pnpm keeper --watch    every KEEPER_INTERVAL_SEC (default 60), counted from the start of a pass
  *
  * Env: KEEPER_PRIVATE_KEY (a dedicated wallet with a little ETH for gas), RPC_URLS, NETRONA_NETWORK=testnet for 46630,
  * KEEPER_ORDER_SLOTS=0 to run every rule whatever its owner holds, BURN_MIN_USD (default 25) and BURN_MAX_USD (default 100).
@@ -30,6 +31,7 @@ import {
   CURATED_VAULTS,
   IS_TESTNET,
   NTR_UNIT,
+  ORDER_CHECK_SEC,
   assignSlots,
   buildGraph,
   createNetronaClient,
@@ -42,6 +44,7 @@ import {
   parseDeployment,
   parseFeatureContracts,
   parseNtrContracts,
+  passRules,
   planWorkflow,
   positionGuardAbi,
   readEthUsd,
@@ -85,10 +88,13 @@ const SLOTS_ON = process.env.KEEPER_ORDER_SLOTS !== "0" && !!nc.ntr;
 const CHECK_BATCH = 20;
 let turn = 0;
 
-/** Rules whose run would succeed right now, checked in batches so a book of waiting orders costs a few calls, not one each. */
-async function runnable(rules: Rule[]): Promise<Rule[]> {
+/**
+ * Rules whose run would succeed right now, checked in batches so a book of waiting orders costs a few calls, not one
+ * each. Past `until` (milliseconds) no further batch is read: the next pass starts with other rules.
+ */
+async function runnable(rules: Rule[], until = Infinity): Promise<Rule[]> {
   const out: Rule[] = [];
-  for (let i = 0; i < rules.length; i += CHECK_BATCH) {
+  for (let i = 0; i < rules.length && Date.now() < until; i += CHECK_BATCH) {
     const part = rules.slice(i, i + CHECK_BATCH);
     const r = await client.multicall({
       allowFailure: true,
@@ -100,30 +106,52 @@ async function runnable(rules: Rule[]): Promise<Rule[]> {
   return out;
 }
 
+/** Served rules of wallets with Netrona Pass, from the last full pass that could read the rules and the balances. */
+let fast: Rule[] = [];
+/** A rule that was sent, or is too small to send, waits for the next full pass, which reads its new state from the chain. */
+const leaveLane = (rule: Rule) => void (fast = fast.filter((r) => r.id !== rule.id));
+
 async function automationPass(now: number) {
+  fast = [];
   if (!dep?.automation) return;
   let rules = await readRules(client, dep);
   if (SLOTS_ON) {
     const open = rules.filter((r) => r.active && now <= r.expiry);
-    const { served, waiting } = assignSlots(rules, now, await readNtrBalances(client, nc.ntr!, open.map((r) => r.owner)));
+    const held = await readNtrBalances(client, nc.ntr!, open.map((r) => r.owner));
+    const { served, waiting } = assignSlots(rules, now, held);
     if (waiting.length) log(`automation: ${waiting.length} rule(s) wait for a slot`);
     rules = served;
+    fast = passRules(served, held);
   }
+  await runDue(rules, now);
+}
+
+/** Checks the rules of Netrona Pass wallets again between two full passes. Costs nothing while there are none. */
+async function passLane(until: number) {
+  if (fast.length) await runDue(fast, Math.floor(Date.now() / 1000), until);
+}
+
+/** Runs every due rule that would succeed now. With `until` set it is the lane between passes and yields to the next one. */
+async function runDue(rules: Rule[], now: number, until = Infinity) {
   const due = rules.filter((r) => isDue(r, now));
   if (!due.length) return;
   const start = turn++ % due.length;
-  const ready = await runnable([...due.slice(start), ...due.slice(0, start)]);
-  log(`automation: ${due.length} rule(s) due, ${ready.length} at their price`);
+  const ready = await runnable([...due.slice(start), ...due.slice(0, start)], until);
+  if (until === Infinity) log(`automation: ${due.length} rule(s) due, ${ready.length} at their price`);
+  else if (ready.length) log(`pass lane: ${ready.length} of ${due.length} rule(s) at their price`);
   if (!ready.length) return;
   const ethUsd = await readEthUsd(client);
   for (const r of ready) {
+    if (Date.now() >= until) return;
     try {
       const usd = IS_TESTNET ? null : await orderValueUsd(client, r, ethUsd);
       if (!IS_TESTNET && (usd === null || usd < orderMinUsd(r.tokenOut))) {
         log(`rule #${r.id} skipped: worth ${usd === null ? "an unknown amount" : `${usd.toFixed(2)} USD`} per run, under the minimum`);
+        leaveLane(r);
         continue;
       }
-      const { request } = await client.simulateContract({ account, address: dep.automation, abi: netronaAutomationAbi, functionName: "run", args: [BigInt(r.id), r.steps] });
+      const { request } = await client.simulateContract({ account, address: dep!.automation!, abi: netronaAutomationAbi, functionName: "run", args: [BigInt(r.id), r.steps] });
+      leaveLane(r);
       const hash = await wallet.writeContract(request);
       const rc = await client.waitForTransactionReceipt({ hash });
       log(`rule #${r.id} run ${r.runs + 1}/${r.maxRuns}: ${rc.status} ${hash}`);
@@ -304,11 +332,23 @@ async function pass() {
   log(`pass done (${due}/4 parts ran)`);
 }
 
+let started = Date.now();
 await pass();
 if (process.argv.includes("--watch")) {
-  const every = Number(process.env.KEEPER_INTERVAL_SEC ?? 60) * 1000;
+  // One loop sends everything, so two transactions never race for a nonce.
+  const every = Number(process.env.KEEPER_INTERVAL_SEC ?? ORDER_CHECK_SEC.standard) * 1000;
+  const lane = ORDER_CHECK_SEC.pass * 1000;
+  const sleepUntil = (at: number) => new Promise((res) => setTimeout(res, Math.max(0, at - Date.now())));
   for (;;) {
-    await new Promise((res) => setTimeout(res, every));
+    // a pass that took longer than the interval still leaves a pause before the next one
+    const next = Math.max(started + every, Date.now() + 5_000);
+    for (let at = started + lane; at < next; at += lane) {
+      if (at < Date.now()) continue;
+      await sleepUntil(at);
+      await passLane(next).catch((e) => log(`pass lane failed: ${reason(e)}`));
+    }
+    await sleepUntil(next);
+    started = Date.now();
     await pass().catch((e) => log(`pass failed: ${(e as Error).message}`));
   }
 }

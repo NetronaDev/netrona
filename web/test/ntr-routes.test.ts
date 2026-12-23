@@ -217,3 +217,21 @@ describe("price orders", () => {
     expect(await code({})).toBe("chain_unavailable");
   });
 });
+
+describe("Netrona Pass", () => {
+  const ask = async (q = `?address=${author.address}`) => (await route("ntr/pass")).GET(request(`/api/v1/ntr/pass${q}`));
+  it("opens at 1,000,000 NTR and says what is missing below it", async () => {
+    holds(1_000_000n * NTR);
+    expect(await (await ask()).json()).toMatchObject({ address: author.address, open: true, missing: "0", orderCheckSec: 10 });
+    vi.resetModules();
+    holds(1_000_000n * NTR - 1n);
+    expect(await (await ask()).json()).toMatchObject({ open: false, missing: "1", orderCheckSec: 60 });
+  });
+  it("answers an error, never an open Pass, when the balance cannot be read", async () => {
+    expect((await ask()).status).toBe(503);
+    expect((await ask("?address=0x12")).status).toBe(400);
+    process.env.NEXT_PUBLIC_FEATURE_NTR = "";
+    vi.resetModules();
+    expect((await ask()).status).toBe(404);
+  });
+});

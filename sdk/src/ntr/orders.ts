@@ -2,7 +2,7 @@ import { erc4626Abi, parseAbi, type Address, type PublicClient } from "viem";
 import type { Rule } from "../automation";
 import { ADDR, IS_TESTNET } from "../chain";
 import { isWorkflowVault } from "../curated";
-import { orderSlots } from "./access";
+import { hasPass, orderSlots } from "./access";
 
 /**
  * Orders on NetronaAutomation: a limit buy, a take profit or a recurring buy is one rule whose minimum output per run
@@ -43,6 +43,9 @@ export function assignSlots<T extends KeeperRule>(rules: readonly T[], now: numb
   }
   return { served, waiting };
 }
+
+/** Of the rules the keeper runs, the ones checked between two full passes: those of wallets with Netrona Pass. */
+export const passRules = <T extends Pick<Rule, "owner">>(served: readonly T[], balances: ReadonlyMap<string, bigint | null>): T[] => served.filter((r) => hasPass(balances.get(r.owner.toLowerCase())));
 
 /** Uniswap V3 WETH/USDG 0.05%: the reference for valuing an order. */
 const WETH_USDG_POOL: Address = "0x52e65B17fB6E5BA00Ed806f37Afcd2DaA50271Ca";

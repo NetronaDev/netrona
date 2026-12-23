@@ -17,7 +17,7 @@ const LINKS = [
   { href: "/portfolio", label: "Positions" },
   // feature flags hide everything when off
   ...(flags.automation ? [{ href: "/automation", label: "Automation" }] : []),
-  ...(flags.ntr ? [{ href: "/ntr", label: "NTR" }] : []),
+  ...(flags.ntr ? [{ href: "/pass", label: "Pass" }] : []),
   { href: "/soon", label: allLive ? "New" : "Coming soon" },
   { href: "/developers", label: "Builders" },
   { href: "/docs", label: "Docs" },

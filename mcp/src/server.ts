@@ -417,7 +417,7 @@ server.registerTool(
 server.registerTool(
   "ntr_access",
   {
-    description: "What a wallet's NTR balance opens on Netrona right now: orders the keeper runs at once, Say it drafts per day, API and relay requests per minute and featured workflows. Read from the token's balanceOf; nothing is locked or spent.",
+    description: "What a wallet's NTR balance opens on Netrona right now: whether Netrona Pass is open (1,000,000 NTR held), how often the keeper checks its orders, orders the keeper runs at once, Say it drafts per day, API and relay requests per minute and featured workflows. Read from the token's balanceOf; nothing is locked or spent.",
     inputSchema: { wallet: z.string() },
   },
   async ({ wallet }) => {

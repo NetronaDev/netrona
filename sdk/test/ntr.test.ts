@@ -19,6 +19,11 @@ import {
   isPonsTemplate,
   lockTxs,
   ntrAccess,
+  PASS_NTR,
+  hasPass,
+  orderCheckSec,
+  passMissing,
+  passRules,
   ntrLockAbi,
   ntrUnits,
   openBudget,
@@ -60,6 +65,32 @@ describe("what an NTR balance opens", () => {
     expect(orderSlots(ntr("1000000000"))).toBe(ORDER_SLOTS.max);
     expect(ntrAccess(ntr("1400000"))).toMatchObject({ units: 7, orders: 8, sayPerDay: 200, featured: 1 });
     expect(ntrAccess(ntr("1000000000"))).toMatchObject({ sayPerDay: 300, apiPerMinute: 1200, featured: 3 });
+  });
+});
+
+describe("Netrona Pass", () => {
+  it("opens at exactly 1,000,000 NTR and closes one unit below", () => {
+    expect(PASS_NTR).toBe(ntr("1000000"));
+    expect(hasPass(PASS_NTR)).toBe(true);
+    expect(hasPass(PASS_NTR - 1n)).toBe(false);
+    expect(passMissing(PASS_NTR - 1n)).toBe(1n);
+    expect(passMissing(ntr("5000000"))).toBe(0n);
+    expect(passMissing(null)).toBe(PASS_NTR);
+  });
+  it("stays closed for an empty or unread balance", () => {
+    for (const b of [0n, null, undefined]) {
+      expect(hasPass(b)).toBe(false);
+      expect(orderCheckSec(b)).toBe(60);
+    }
+  });
+  it("adds to the limits a balance already opens", () => {
+    expect(ntrAccess(PASS_NTR)).toMatchObject({ pass: true, orderCheckSec: 10, units: 5, orders: 6, apiPerMinute: 720, rpcPerMinute: 3_600, featured: 1 });
+    expect(ntrAccess(NTR_UNIT)).toMatchObject({ pass: false, orderCheckSec: 60, orders: 2 });
+  });
+  it("picks only the served rules of wallets with a Pass", () => {
+    const rules = [{ id: 1, owner: A }, { id: 2, owner: B }, { id: 3, owner: "0x00000000000000000000000000000000000000C3" }] as never[];
+    const got = passRules(rules as Array<{ id: number; owner: `0x${string}` }>, new Map([[A.toLowerCase(), PASS_NTR], [B.toLowerCase(), PASS_NTR - 1n]]));
+    expect(got.map((r) => r.id)).toEqual([1]);
   });
 });
 

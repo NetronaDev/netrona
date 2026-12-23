@@ -8,6 +8,14 @@ const E18 = 10n ** 18n;
 /** NTR in one access unit. */
 export const NTR_UNIT = 200_000n * E18;
 
+/**
+ * Netrona Pass: a wallet that holds this much NTR. It is a balance read like every other limit here, so it opens with
+ * the tokens and closes when they leave. The amount may go down later, never up.
+ */
+export const PASS_NTR = 1_000_000n * E18;
+/** Seconds between two checks of an open order by Netrona's keeper. */
+export const ORDER_CHECK_SEC = { standard: 60, pass: 10 } as const;
+
 /** Netrona's keeper runs this many orders for every wallet, and one more per unit. */
 export const ORDER_SLOTS = { free: 1, perUnit: 1, max: 100 } as const;
 /** "Say it, build it" drafts per day. */
@@ -30,6 +38,12 @@ export function ntrUnits(balance: bigint | null | undefined): number {
   return u > 1_000_000n ? 1_000_000 : Number(u);
 }
 
+/** True when a balance opens Netrona Pass. A balance that could not be read does not. */
+export const hasPass = (balance: bigint | null | undefined): boolean => !!balance && balance >= PASS_NTR;
+/** NTR still missing for the Pass; zero once it is open. */
+export const passMissing = (balance: bigint | null | undefined): bigint => (hasPass(balance) ? 0n : PASS_NTR - (balance ?? 0n));
+export const orderCheckSec = (balance: bigint | null | undefined): number => (hasPass(balance) ? ORDER_CHECK_SEC.pass : ORDER_CHECK_SEC.standard);
+
 const limitOf = (l: Limit, balance: bigint | null | undefined) => Math.min(l.max, l.free + l.perUnit * ntrUnits(balance));
 
 export const orderSlots = (balance: bigint | null | undefined): number => limitOf(ORDER_SLOTS, balance);
@@ -46,6 +60,9 @@ export function featuredSlots(balance: bigint | null | undefined): number {
 /** Every limit for one balance, for a page or an API answer. */
 export function ntrAccess(balance: bigint | null | undefined) {
   return {
+    pass: hasPass(balance),
+    passMissing: passMissing(balance),
+    orderCheckSec: orderCheckSec(balance),
     units: ntrUnits(balance),
     orders: orderSlots(balance),
     sayPerDay: sayPerDay(balance),

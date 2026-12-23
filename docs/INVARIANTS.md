@@ -95,3 +95,5 @@ These hold for every code path. Each one has a test; the test name is in bracket
 64. Every NTR approval the site asks for is the exact amount of that call. Approvals for orders are the sum of what the wallet's open orders may still spend; cancelling one lowers it to the rest. [`sdk/test/ntr.test.ts`, mainnet simulation 2026-12-22]
 65. A failed balance read gives the free limits, never more, and is tried again on the next request. Holding NTR is never needed to cancel an order, leave a lock or withdraw.
 66. The full text of a paid plan is served only to its author or to a wallet the chain says has bought it, and only when it matches the hash on chain. [`web/test/ntr-routes.test.ts`]
+67. Netrona Pass opens at exactly 1,000,000 NTR read from the chain. One unit less, or a balance that cannot be read, gives no Pass. [`sdk/test/ntr.test.ts`, `web/test/ntr-routes.test.ts`]
+68. The Pass changes only how often the keeper checks an order. The order's price, budget, end date and slot limit are the same, an order is not sent twice, and orders without the Pass keep their 60 second check. [`sdk/test/ntr.test.ts`, mainnet fork run 2026-12-23]

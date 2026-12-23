@@ -135,7 +135,7 @@ export function StrategiesView({ maxFeeBps, bond }: { maxFeeBps: number; bond: {
                   <button type="submit" disabled={runner.running || !(Number(inputs[`bond-${key}`]) > 0)} className="btn btn-dark btn-sm">
                     Lock as your bond
                   </button>
-                  <Link href="/ntr#locks" className="text-[13px] text-accent hover:text-accent-ink">
+                  <Link href="/pass#locks" className="text-[13px] text-accent hover:text-accent-ink">
                     Your locks
                   </Link>
                 </form>

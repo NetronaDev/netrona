@@ -123,6 +123,7 @@ const NTR_API: { group: string; items: Endpoint[] } = {
   group: "NTR",
   items: [
     { m: "GET", p: "/api/v1/ntr", d: "NTR supply read from the chain, the contracts that use it and what a balance opens. Add ?address= for one wallet.", try: "/api/v1/ntr" },
+    { m: "GET", p: "/api/v1/ntr/pass?address=", d: "Whether a wallet's NTR balance opens Netrona Pass, how much is missing and how often the keeper checks its orders." },
     { m: "POST", p: "/api/v1/ntr/key", d: "Trade a signed EIP-4361 message for an access key. Send it as x-netrona-key and requests use that wallet's limits." },
     { m: "GET", p: "/api/v1/ntr/coin?address=", d: "Whether a Pons coin passes the listing checks, and how much NTR is locked behind it." },
   ],
@@ -155,7 +156,7 @@ const mcpTools = (automation: boolean): Array<[string, string]> => [
   ...MCP,
   ["create_automation", automation ? "Transactions for a scheduled plan or a price order, unsigned." : "Replies that automation is switched off for now."],
   ["cancel_automation", automation ? "Transactions that cancel a rule and set its allowance back, unsigned." : "Replies that automation is switched off for now."],
-  ...(flags.ntr ? ([["ntr_access", "What a wallet's NTR balance opens: orders, API and relay limits."]] as Array<[string, string]>) : []),
+  ...(flags.ntr ? ([["ntr_access", "What a wallet's NTR balance opens: Netrona Pass, orders, API and relay limits."]] as Array<[string, string]>) : []),
 ];
 
 const ENTRY = [
@@ -417,7 +418,7 @@ export default function Developers() {
         {flags.ntr && (
           <p className="mt-4 text-[14px] text-text-2">
             Without an RPC of your own the server reads through Netrona&apos;s relay. Add <code className="font-mono text-text">NETRONA_KEY</code> to its environment and the relay uses your wallet&apos;s limits.{" "}
-            <Link href="/ntr#key" className="text-accent hover:text-accent-ink">
+            <Link href="/pass#key" className="text-accent hover:text-accent-ink">
               Make a key
             </Link>
           </p>

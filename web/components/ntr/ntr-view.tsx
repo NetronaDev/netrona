@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { getAddress, isAddress, parseUnits, type Address } from "viem";
-import { COIN_LOCK_NTR, FEATURED, NTR_UNIT, cancelUnlockTx, lockTxs, ntrAccess, requestUnlockTx, withdrawLockTx } from "@netrona/sdk";
+import { COIN_LOCK_NTR, FEATURED, NTR_UNIT, PASS_NTR, cancelUnlockTx, lockTxs, ntrAccess, requestUnlockTx, withdrawLockTx } from "@netrona/sdk";
 import { CodeBlock } from "@/components/code-block";
 import { ConnectButton } from "@/components/connect";
 import { CopyButton } from "@/components/copy-button";
@@ -13,7 +13,7 @@ import { ntr, short } from "@/lib/format";
 import { useAccessKey } from "./access-key";
 
 type Lock = { subject: string; symbol: string | null; active: string; leaving: string; readyAt: number };
-type Wallet = { address: string; balance: string; units: number; orders: number; sayPerDay: number; apiPerMinute: number; rpcPerMinute: number; featured: number; locks: Lock[] };
+type Wallet = { address: string; balance: string; pass: boolean; passMissing: string; orderCheckSec: number; units: number; orders: number; sayPerDay: number; apiPerMinute: number; rpcPerMinute: number; featured: number; locks: Lock[] };
 type Coin = { ok: boolean; reason?: string; listed: boolean; locked: string; needed: string; address: string; coin?: { symbol: string; name: string; exitUsd: number } };
 type Contracts = { ntr: Address; ntrLock?: Address };
 type Live = { orders: boolean; say: boolean; marketplace: boolean; strategies: boolean };
@@ -62,7 +62,7 @@ export function NtrView({ contracts, keys, live }: { contracts: Contracts; keys:
 
   return (
     <>
-      <Balance w={w} err={err} connected={!!account} live={live} retry={reload} />
+      <PassCard w={w} err={err} connected={!!account} live={live} retry={reload} />
       {keys && <AccessKey perMinute={w?.apiPerMinute} />}
       {contracts.ntrLock && <OpenCoin contracts={contracts} done={reload} />}
       {contracts.ntrLock && !!w?.locks.length && <Locks contracts={contracts} locks={w.locks} done={reload} />}
@@ -70,86 +70,126 @@ export function NtrView({ contracts, keys, live }: { contracts: Contracts; keys:
   );
 }
 
-function Balance({ w, err, connected, live, retry }: { w: Wallet | null; err: string | null; connected: boolean; live: Live; retry: () => void }) {
+/** Ethereum to route for this much NTR: what selling it returns now, plus the pool fee both ways, the router fee and room for the price to move. */
+const BUY_OVER_SELL = 1.09;
+
+function useBuyLink(missing: bigint): string {
+  const amount = (missing / 10n ** 18n + (missing % 10n ** 18n ? 1n : 0n)).toString();
+  const [link, setLink] = useState("/composer?from=ETH&to=NTR&amount=0.005");
+  useEffect(() => {
+    if (amount === "0") return;
+    let on = true;
+    fetch(`/api/v1/routes?from=NTR&to=ETH&amount=${amount}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        const best = (j?.routes as Array<{ ok: boolean; amountOut: string }> | undefined)?.find((r) => r.ok);
+        if (!on || !best) return;
+        const eth = Math.ceil((Number(best.amountOut) / 1e18) * BUY_OVER_SELL * 1e6) / 1e6;
+        if (eth > 0) setLink(`/composer?from=ETH&to=NTR&amount=${eth.toFixed(6)}`);
+      })
+      .catch(() => {});
+    return () => {
+      on = false;
+    };
+  }, [amount]);
+  return link;
+}
+
+function PassCard({ w, err, connected, live, retry }: { w: Wallet | null; err: string | null; connected: boolean; live: Live; retry: () => void }) {
   const free = ntrAccess(0n);
-  const next = w ? ntrAccess(BigInt(w.units + 1) * NTR_UNIT) : ntrAccess(NTR_UNIT);
-  const missing = w ? BigInt(w.units + 1) * NTR_UNIT - BigInt(w.balance) : NTR_UNIT;
-  const rows: Array<{ label: string; now: number; then: number; href?: string; go?: string }> = [
-    { label: "Open orders the keeper runs for you", now: w?.orders ?? free.orders, then: next.orders, ...(live.orders ? { href: "/automation", go: "Place an order" } : {}) },
-    ...(live.say ? [{ label: "Drafts a day in Say it, build it", now: w?.sayPerDay ?? free.sayPerDay, then: next.sayPerDay, href: "/say", go: "Write a plan" }] : []),
-    { label: "API requests a minute", now: w?.apiPerMinute ?? free.apiPerMinute, then: next.apiPerMinute, href: "/developers", go: "Read the API" },
-    { label: "RPC relay requests a minute, for the MCP server", now: w?.rpcPerMinute ?? free.rpcPerMinute, then: next.rpcPerMinute, href: "/developers#mcp", go: "Set up MCP" },
+  const pass = ntrAccess(PASS_NTR);
+  const balance = w ? BigInt(w.balance) : 0n;
+  const missing = w ? BigInt(w.passMissing) : PASS_NTR;
+  const buy = useBuyLink(missing);
+  const share = w?.pass ? 1 : Number((balance * 1_000n) / PASS_NTR) / 1_000;
+  // with the Pass open, the last column shows what the next 200,000 NTR adds
+  const then = w?.pass ? ntrAccess(BigInt(w.units + 1) * NTR_UNIT) : pass;
+  const every = (sec: number) => `${sec} s`;
+  const step = (now: number, next: number) => (next > now ? n(next) : "full");
+  const at = w ?? free;
+  const rows: Array<{ label: string; note?: string; now: string; then: string; href?: string; go?: string }> = [
+    { label: "Time between checks of your open orders", now: every(at.orderCheckSec), then: every(pass.orderCheckSec), ...(live.orders ? { href: "/automation", go: "Place an order" } : {}) },
+    { label: "Open orders the keeper runs for you", now: n(at.orders), then: step(at.orders, then.orders) },
+    ...(live.say ? [{ label: "Drafts a day in Say it, build it", now: n(at.sayPerDay), then: step(at.sayPerDay, then.sayPerDay), href: "/say", go: "Write a plan" }] : []),
+    { label: "API requests a minute", now: n(at.apiPerMinute), then: step(at.apiPerMinute, then.apiPerMinute), href: "/developers", go: "Read the API" },
+    { label: "RPC relay requests a minute, for the MCP server", now: n(at.rpcPerMinute), then: step(at.rpcPerMinute, then.rpcPerMinute), href: "/developers#mcp", go: "Set up MCP" },
+    { label: "Featured workflows in the marketplace", note: `one per ${ntr(FEATURED.ntrPerWorkflow)}`, now: n(at.featured), then: at.featured >= FEATURED.max ? "full" : w?.pass ? n(at.featured + 1) : n(pass.featured), ...(live.marketplace ? { href: "/marketplace", go: "Open the marketplace" } : {}) },
   ];
-  const ntrPerFeatured = FEATURED.ntrPerWorkflow;
   return (
-    <div className="grid gap-px overflow-hidden rounded-xl border border-line bg-line lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.4fr)]">
-      <div className="flex flex-col bg-ink p-6 text-ink-text sm:p-8">
-        <p className="text-[13.5px] text-ink-text-2">{connected ? "In your wallet" : "Without NTR"}</p>
-        <p className="num mt-3 break-words text-[34px] leading-none sm:text-[44px]">{connected && !w ? (err ? "" : "…") : w ? ntr(w.balance).replace(" NTR", "") : "0"}</p>
-        <p className="mt-2 font-mono text-[13px] text-ink-text-2">NTR</p>
-        <div className="mt-auto pt-8">
-          {!connected ? (
-            <ConnectButton />
-          ) : err ? (
-            <p className="text-[14px]">
-              {err}{" "}
-              <button className="underline" onClick={retry}>
-                Read again
-              </button>
-            </p>
-          ) : (
-            w && (
-              <p className="text-[14px] text-ink-text-2">
-                {w.orders < next.orders ? <>{ntr(missing)} more opens the next step for orders, {live.say ? "drafts, " : ""}the API and the relay.</> : "Every limit here is open in full."}
-              </p>
-            )
+    <>
+      <div className="grid gap-px overflow-hidden rounded-xl border border-line bg-line lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.4fr)]">
+        <div className="flex flex-col bg-ink p-6 text-ink-text sm:p-8">
+          <p className="text-[13.5px] text-ink-text-2">{!connected ? "Your Pass opens at" : w?.pass ? "Your Pass is open" : "In your wallet"}</p>
+          <p className="num mt-3 break-words text-[34px] leading-none sm:text-[44px]">{!connected ? n(Number(PASS_NTR / 10n ** 18n)) : w ? ntr(w.balance).replace(" NTR", "") : err ? "" : "…"}</p>
+          <p className="mt-2 font-mono text-[13px] text-ink-text-2">NTR</p>
+          {connected && w && !w.pass && (
+            <div className="mt-6 h-1.5 bg-ink-text/15" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(share * 100)} aria-label="NTR toward Netrona Pass">
+              <span className="block h-full origin-left bg-accent-bright transition-transform duration-500" style={{ transform: `scaleX(${share})` }} />
+            </div>
           )}
+          <div className="mt-auto pt-8">
+            {!connected ? (
+              <ConnectButton />
+            ) : err ? (
+              <p className="text-[14px]">
+                {err}{" "}
+                <button className="underline" onClick={retry}>
+                  Read again
+                </button>
+              </p>
+            ) : (
+              w &&
+              (w.pass ? (
+                live.orders && (
+                  <Link href="/automation" className="btn btn-primary">
+                    Place an order
+                  </Link>
+                )
+              ) : (
+                <>
+                  <p className="mb-4 text-[14px] text-ink-text-2">{ntr(missing)} more opens your Pass.</p>
+                  <Link href={buy} className="btn btn-primary">
+                    Route Ethereum to NTR
+                  </Link>
+                </>
+              ))
+            )}
+          </div>
+        </div>
+        <div className="overflow-x-auto bg-card">
+          <table className="w-full text-left text-[14px]">
+            <thead className="border-b border-line text-[12px] text-text-3">
+              <tr>
+                <th className="px-5 py-3 font-normal sm:px-7">What it opens</th>
+                <th className="px-3 py-3 text-right font-normal">{w ? "Now" : "Without"}</th>
+                <th className="px-3 py-3 text-right font-normal">{w?.pass ? "Next step" : "With the Pass"}</th>
+                <th className="hidden px-5 py-3 sm:table-cell sm:px-7" />
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r, i) => (
+                <tr key={r.label} className="border-b border-line last:border-0">
+                  <td className="px-5 py-3.5 sm:px-7">
+                    {r.label}
+                    {r.note && <span className="block text-[12.5px] text-text-3">{r.note}</span>}
+                  </td>
+                  <td className="num whitespace-nowrap px-3 py-3.5 text-right text-[17px]">{r.now}</td>
+                  <td className={`num whitespace-nowrap px-3 py-3.5 text-right ${w?.pass ? "text-text-3" : "text-[17px] text-accent-ink"}`}>{w?.pass && i === 0 ? "full" : r.then}</td>
+                  <td className="hidden whitespace-nowrap px-5 py-3.5 text-right text-[13px] sm:table-cell sm:px-7">
+                    {r.href && (
+                      <Link href={r.href} className="text-accent hover:text-accent-ink">
+                        {r.go}
+                      </Link>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       </div>
-      <div className="overflow-x-auto bg-card">
-        <table className="w-full text-left text-[14px]">
-          <thead className="border-b border-line text-[12px] text-text-3">
-            <tr>
-              <th className="px-5 py-3 font-normal sm:px-7">What it opens</th>
-              <th className="px-3 py-3 text-right font-normal">Now</th>
-              <th className="px-3 py-3 text-right font-normal">Next step</th>
-              <th className="hidden px-5 py-3 sm:table-cell sm:px-7" />
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r) => (
-              <tr key={r.label} className="border-b border-line">
-                <td className="px-5 py-3.5 sm:px-7">{r.label}</td>
-                <td className="num px-3 py-3.5 text-right text-[17px]">{n(r.now)}</td>
-                <td className="num px-3 py-3.5 text-right text-text-3">{r.then > r.now ? n(r.then) : "full"}</td>
-                <td className="hidden whitespace-nowrap px-5 py-3.5 text-right text-[13px] sm:table-cell sm:px-7">
-                  {r.href && (
-                    <Link href={r.href} className="text-accent hover:text-accent-ink">
-                      {r.go}
-                    </Link>
-                  )}
-                </td>
-              </tr>
-            ))}
-            <tr>
-              <td className="px-5 py-3.5 sm:px-7">
-                Featured workflows in the marketplace
-                <span className="block text-[12.5px] text-text-3">one per {ntr(ntrPerFeatured)}</span>
-              </td>
-              <td className="num px-3 py-3.5 text-right text-[17px]">{n(w?.featured ?? 0)}</td>
-              <td className="num px-3 py-3.5 text-right text-text-3">{(w?.featured ?? 0) < FEATURED.max ? n((w?.featured ?? 0) + 1) : "full"}</td>
-              <td className="hidden whitespace-nowrap px-5 py-3.5 text-right text-[13px] sm:table-cell sm:px-7">
-                {live.marketplace && (
-                  <Link href="/marketplace" className="text-accent hover:text-accent-ink">
-                    Open the marketplace
-                  </Link>
-                )}
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
+      <p className="mt-3 text-[13px] text-text-3">Orders, API and relay limits rise with every {ntr(NTR_UNIT)} in the wallet, below the Pass and above it.</p>
+    </>
   );
 }
 

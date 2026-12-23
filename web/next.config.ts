@@ -13,9 +13,10 @@ const config: NextConfig = {
   // Old hosts send every page to the same path on the main site (308). /api/* keeps answering there for existing API and MCP users.
   async redirects() {
     const main = project.site.replace(/\/$/, "");
-    return project.siteAliases
+    const aliases = project.siteAliases
       .map((a) => new URL(a).host)
       .map((host) => ({ source: "/:path((?!api/).*)", has: [{ type: "host" as const, value: host }], destination: `${main}/:path`, permanent: true }));
+    return [...aliases, { source: "/ntr", destination: "/pass", permanent: true }];
   },
   async headers() {
     return [

@@ -80,7 +80,7 @@ export function SayView({ maxChars, available }: { maxChars: number; available: 
         {flags.ntr && !access.key && (
           <p className="mt-4 text-[13px] text-text-3">
             Holding NTR opens more drafts a day.{" "}
-            <Link href="/ntr#key" className="text-accent hover:text-accent-ink">
+            <Link href="/pass#key" className="text-accent hover:text-accent-ink">
               Sign in with your wallet
             </Link>
           </p>

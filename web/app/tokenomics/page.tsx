@@ -120,8 +120,8 @@ export default async function Tokenomics() {
       <Section id="access" title="A balance opens more of Netrona" lead={<>Netrona reads balanceOf when it runs an order, counts a request or lists a workflow. The NTR stays in the wallet: these limits take no deposit and no payment.</>}>
         <HolderDial say={flags.sayIt} />
         <p className="mt-4 text-[14px]">
-          <Link href="/ntr" className="inline-flex items-center gap-1.5 text-accent hover:text-accent-ink">
-            See what your wallet opens <Arrow />
+          <Link href="/pass" className="inline-flex items-center gap-1.5 text-accent hover:text-accent-ink">
+            Open Netrona Pass <Arrow />
           </Link>
         </p>
       </Section>

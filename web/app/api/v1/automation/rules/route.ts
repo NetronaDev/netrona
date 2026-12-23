@@ -1,5 +1,5 @@
 import { getAddress, isAddress } from "viem";
-import { assignSlots, orderSlots, readRules } from "@netrona/sdk";
+import { assignSlots, orderCheckSec, orderSlots, readRules } from "@netrona/sdk";
 import { apiError, deployment, json, shared } from "@/lib/server/data";
 import { rpc } from "@/lib/server/rpc";
 import { heldBy, ntrToken } from "@/lib/server/ntr";
@@ -22,7 +22,7 @@ export async function GET(req: Request) {
     let slots = null;
     if (owner && ntrToken()) {
       const held = await heldBy(owner);
-      slots = { held, count: orderSlots(held), waiting: assignSlots(rules, now, new Map([[owner.toLowerCase(), held]])).waiting.map((r) => r.id) };
+      slots = { held, count: orderSlots(held), checkSec: orderCheckSec(held), waiting: assignSlots(rules, now, new Map([[owner.toLowerCase(), held]])).waiting.map((r) => r.id) };
     }
     return json({ deployed: true, automation: dep.automation, now, rules, slots });
   } catch (e) {
