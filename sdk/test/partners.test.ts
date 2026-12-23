@@ -62,7 +62,8 @@ describe("partner switch", () => {
       const symbols = CORE_TOKENS.map((t) => t.symbol);
       expect(symbols).toContain("PRIORS");
       expect(symbols).not.toContain("RAETO");
-      expect([...HIDDEN_PARTNER_TOKENS]).toEqual(["RAETO", "OFFROUTER", "OAK", "TEXEL"].map(addressOf));
+      // The Pons list is rebuilt on every refresh and its order changes, so only the members count.
+      expect(HIDDEN_PARTNER_TOKENS).toEqual(new Set(["RAETO", "OFFROUTER", "OAK", "TEXEL"].map(addressOf)));
     });
 
     it("shows that partner's protocol and markets, and still hides the other one", async () => {
