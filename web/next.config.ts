@@ -10,6 +10,8 @@ const config: NextConfig = {
   transpilePackages: ["@netrona/sdk"],
   // The release folder on the server is read only: regenerated pages stay in memory instead of failing to write (ENOENT).
   experimental: { isrFlushToDisk: false },
+  // `pnpm build` runs tsc before next build: checking inside it adds about 1 GB on top of the bundler's own memory.
+  typescript: { ignoreBuildErrors: true },
   poweredByHeader: false,
   images: { formats: ["image/avif", "image/webp"] },
   // Old hosts send every page to the same path on the main site (308). /api/* keeps answering there for existing API and MCP users.

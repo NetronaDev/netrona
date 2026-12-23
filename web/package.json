@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "next dev -p 3210",
-    "build": "next build",
+    "build": "next typegen && tsc --noEmit && next build",
     "start": "next start -p 3210",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",

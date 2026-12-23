@@ -13,3 +13,4 @@ contracts/broadcast
 indexer/.state
 contracts/deployments/*-fork.json
 test-results
+*.tsbuildinfo
