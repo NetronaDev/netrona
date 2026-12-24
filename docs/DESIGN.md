@@ -43,6 +43,10 @@ Protocol colours in graphs: the `/graph` stage uses the `--graph-*` tints (see G
 - `CodeBlock`: dark sample with a Copy button ("Copied", or "Select and copy" when the clipboard is blocked).
 - Nav: active link has an accent underline and `aria-current`; mobile menu drops in, closes on Escape and on navigation, ends with chain status and "Open the composer"; skip link to `#main`.
 
+- Basket picker (`components/features/basket-view.tsx`): token toggle tiles (max 4), amount field, whole-percent split that must total 100, then the composer's review drawer. Says plainly how many transactions it takes.
+
+- Wallet tools (`components/features/{ladder,allowances,earnings}-view.tsx`): `ConnectFirst` before a wallet, rows in one bordered card. Slow chain reads say what is being read and show results as they arrive; a figure that cannot be explained reads "Not computed", never zero.
+
 ## States
 | Surface | Loading | Empty | Error | Stale |
 |---|---|---|---|---|

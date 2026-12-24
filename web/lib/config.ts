@@ -51,6 +51,14 @@ export const flags = {
   timeMachine: process.env.NEXT_PUBLIC_FEATURE_TIME_MACHINE === "1",
   /** Yield Rotator: move a vault position to the best curated vault (needs NetronaYieldRotator). */
   yieldRotator: process.env.NEXT_PUBLIC_FEATURE_YIELD_ROTATOR === "1",
+  /** Baskets: buy several stock tokens with USDG from one plan (no contract needed). */
+  baskets: process.env.NEXT_PUBLIC_FEATURE_BASKETS === "1",
+  /** Ladder orders: several price orders on one token (needs Automation on). */
+  ladder: process.env.NEXT_PUBLIC_FEATURE_LADDER === "1",
+  /** Allowances: see and revoke token approvals (no contract needed). */
+  allowances: process.env.NEXT_PUBLIC_FEATURE_ALLOWANCES === "1",
+  /** Earnings: what vault and lending positions have earned, from chain events (no contract needed). */
+  earnings: process.env.NEXT_PUBLIC_FEATURE_EARNINGS === "1",
   /** What NTR opens on Netrona, the NTR and tokenomics pages. Parts with a contract also need it in the deployment file. */
   ntr: process.env.NEXT_PUBLIC_FEATURE_NTR === "1",
 };

@@ -50,6 +50,9 @@ export * from "./features/rotator";
 export * from "./features/history";
 export * from "./features/timeMachine";
 export * from "./features/strategy";
+export * from "./features/allowances";
+export * from "./features/earnings";
+export * from "./features/ladder";
 // what NTR opens on Netrona: access by balance, locks, workflow payments and the fee burner
 export * from "./ntr/access";
 export * from "./ntr/contracts";

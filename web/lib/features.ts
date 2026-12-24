@@ -1,10 +1,10 @@
 import { flags } from "./config";
 
 /**
- * The five post-launch features. One list feeds the home tools section, the /soon page, the Tools menu and each
+ * The post-launch features. One list feeds the home tools section, the /soon page, the Tools menu and each
  * feature's own page, so turning a flag on moves the feature from "Coming soon" to live everywhere at once.
  */
-export type FeatureId = "say" | "guard" | "strategies" | "timeMachine" | "rotator";
+export type FeatureId = "say" | "guard" | "strategies" | "timeMachine" | "rotator" | "baskets" | "ladder" | "allowances" | "earnings";
 
 export type Feature = {
   id: FeatureId;
@@ -83,6 +83,58 @@ export const FEATURES: Feature[] = [
       ["Within the curated list", "Hops stay among curated vaults holding the same asset. Moving out of a vault that left the list is always possible."],
       ["Rates checked on chain", "Share prices recorded a day or more apart are compared, so no single block can stage a fake rate."],
       ["Your rules for timing", "A hop waits for gas under your limit and for your cooldown to pass, and stops after your end date."],
+    ],
+  },
+  {
+    id: "baskets",
+    name: "Baskets",
+    href: "/baskets",
+    flag: "NEXT_PUBLIC_FEATURE_BASKETS",
+    live: flags.baskets,
+    pitch: "Buy up to four stock tokens with USDG from one reviewed plan, split the way you choose.",
+    facts: [
+      ["Your picks, your split", "You choose the tokens and the percent for each. Netrona suggests neither."],
+      ["Quoted before you sign", "Each token gets a live quote and a minimum received, read from Robinhood Chain."],
+      ["Exact approval", "USDG is approved for the basket total and nothing more."],
+    ],
+  },
+  {
+    id: "ladder",
+    name: "Ladder orders",
+    href: "/ladder",
+    flag: "NEXT_PUBLIC_FEATURE_LADDER",
+    live: flags.ladder && flags.automation,
+    pitch: "Sell a holding in steps: up to four price orders, each at a higher target, placed in one go.",
+    facts: [
+      ["Targets you set", "You choose how much sells at each step and how far above today's price."],
+      ["A floor on every order", "Each order carries a minimum in USDG that the contract enforces."],
+      ["Cancel any rung", "Every step is its own order, so you can drop one and keep the rest."],
+    ],
+  },
+  {
+    id: "allowances",
+    name: "Allowances",
+    href: "/allowances",
+    flag: "NEXT_PUBLIC_FEATURE_ALLOWANCES",
+    live: flags.allowances,
+    pitch: "See which contracts may spend your tokens, and take that right back.",
+    facts: [
+      ["Read from chain", "Every amount is read from the token now, and your approval history turns up spenders on what you hold."],
+      ["Named where possible", "Netrona and protocol contracts are labelled; anything else shows its address."],
+      ["Revoke in one click", "A revoke sets that approval to zero, signed by you."],
+    ],
+  },
+  {
+    id: "earnings",
+    name: "Earnings",
+    href: "/earnings",
+    flag: "NEXT_PUBLIC_FEATURE_EARNINGS",
+    live: flags.earnings,
+    pitch: "See what your vault and lending positions have earned since you put money in.",
+    facts: [
+      ["Your own history", "Deposits and withdrawals are read from the chain's events, not estimated from a rate."],
+      ["No guessed figures", "If the history does not explain a position, it is marked not computed."],
+      ["One total per asset", "Amounts in different tokens are never added together."],
     ],
   },
 ];

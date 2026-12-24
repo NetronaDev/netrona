@@ -34,10 +34,10 @@ export function FeatureSoon({ id, preview, previewTitle }: { id: FeatureId; prev
   );
 }
 
-/** Grid of the five features: "Coming soon" until a flag is on, then "Live" with a link to use it. */
+/** Grid of the features: "Coming soon" until a flag is on, then "Live" with a link to use it. */
 export function FeatureCards({ compact = false }: { compact?: boolean }) {
   return (
-    <ul className={`reveal-stagger grid gap-px overflow-clip rounded-xl border border-line bg-line ${compact ? "sm:grid-cols-2 lg:grid-cols-5" : "md:grid-cols-2 lg:grid-cols-3"}`}>
+    <ul className={`reveal-stagger grid gap-px overflow-clip rounded-xl border border-line bg-line ${compact ? "sm:grid-cols-2 lg:grid-cols-3" : "md:grid-cols-2 lg:grid-cols-3"}`}>
       {FEATURES.map((f, i) => (
         <li key={f.id} className={`flex flex-col bg-card ${compact ? "px-5 py-4 sm:p-6" : "p-6"}`}>
           <div className="flex items-center justify-between gap-3">
