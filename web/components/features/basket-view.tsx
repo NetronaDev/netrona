@@ -112,7 +112,7 @@ export function BasketView({ tokens }: { tokens: Token[] }) {
             );
           })}
         </ul>
-        <p className="mt-4 text-[12.5px] text-text-3">A token is listed here when a swap route from USDG exists. Being listed is not advice to buy it.</p>
+        <p className="mt-4 text-[12.5px] text-text-3">A token is listed here when a swap route from USDG exists.</p>
       </section>
 
       <form
@@ -205,7 +205,7 @@ export function BasketView({ tokens }: { tokens: Token[] }) {
         <p className="mt-2 min-h-5 text-[12.5px] text-text-2">{problem ?? "Next: live quotes, a minimum received for each token, and a dry run from your wallet."}</p>
 
         <p className="mt-4 border-t border-line pt-4 text-[12.5px] text-text-3">
-          One exact USDG approval, then one transaction per token. A wallet that can batch asks you once. Without batching, a buy that fails stops the ones after it, and the ones already confirmed stay in your wallet.
+          One exact USDG approval, then one transaction per token. A wallet that can batch asks you once.
         </p>
         {!problem && (
           <Link href={`/composer?w=${encodeShare(workflow())}`} className="mt-2 inline-flex min-h-11 items-center text-[13px] text-accent hover:text-accent-ink">
