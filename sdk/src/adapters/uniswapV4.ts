@@ -21,12 +21,22 @@ export function ponsHookOf(m: Market): "gen3" | "v2" | undefined {
 }
 export const isPonsPool = (m: Market) => !!ponsHookOf(m);
 
+/** The one ETH/$INDEX pool on The Index's hook (uniswapV4Index.ts). Another pool on the same hook does not count. */
+export const isIndexPool = (m: Market) =>
+  m.kind === "uniswap-v4-pool" &&
+  hasContract(ADDR.INDEX_HOOK) &&
+  (m.params.hooks as string | undefined)?.toLowerCase() === ADDR.INDEX_HOOK.toLowerCase() &&
+  (m.tokens[0] as string).toLowerCase() === zeroAddress &&
+  m.tokens[1]?.toLowerCase() === ADDR.INDEX_TOKEN.toLowerCase() &&
+  Number(m.params.fee) === 10_000 &&
+  Number(m.params.tickSpacing) === 200;
+
 /**
  * Why a V4 pool is not executable, or undefined when it is. Hooks are third-party code the PoolManager calls, so only
- * hook-free pools run, plus pools on the hooks Netrona checked (Pons gen3 and v2).
+ * hook-free pools run, plus pools on the hooks Netrona checked (Pons gen3 and v2) and the one $INDEX pool.
  */
 export function v4Blocker(m: Market): string | undefined {
-  if (!isPonsPool(m) && (m.params.hooks as string)?.toLowerCase() !== zeroAddress) return "Pool has a hook contract Netrona has not checked";
+  if (!isPonsPool(m) && !isIndexPool(m) && (m.params.hooks as string)?.toLowerCase() !== zeroAddress) return "Pool has a hook contract Netrona has not checked";
   if (Number(m.params.fee) > V4_MAX_FEE) return `Pool fee is ${FEE_LABEL(Number(m.params.fee))}`;
   if (BigInt(m.state.liquidity ?? "0") === 0n) return "Pool has no active liquidity";
   return undefined;

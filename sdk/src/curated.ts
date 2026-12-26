@@ -1,6 +1,7 @@
 import mainnetList from "../data/curated-vaults.4663.json";
 import testnetList from "../data/curated-vaults.46630.json";
 import type { Address } from "viem";
+import { isBlendBasket } from "./adapters/blend";
 import { IS_TESTNET } from "./chain";
 
 /**
@@ -33,9 +34,9 @@ export const PARTNER_VAULTS: ReadonlyArray<{ address: Address; partner: string }
     ];
 const partnerVaults = new Set(PARTNER_VAULTS.map((v) => v.address.toLowerCase()));
 
-/** True when a workflow may deposit into or withdraw from the vault: on the curated list, or a partner vault. */
+/** True when a workflow may deposit into or withdraw from the vault: on the curated list, a partner vault, or a listed Blend basket. */
 export function isWorkflowVault(address: string | undefined): boolean {
-  return isCuratedVault(address) || (!!address && partnerVaults.has(address.toLowerCase()));
+  return isCuratedVault(address) || (!!address && partnerVaults.has(address.toLowerCase())) || (!IS_TESTNET && isBlendBasket(address));
 }
 
 /** Curator name for a curated vault (from Morpho's curator registry), or null. */

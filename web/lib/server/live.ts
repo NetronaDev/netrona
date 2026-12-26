@@ -35,6 +35,9 @@ export async function liveState(markets: Market[]): Promise<LiveState> {
       } else if (m.kind === "texel-credits") {
         calls.push({ address: ADDR.USDG, abi: erc20Abi, functionName: "balanceOf", args: [m.address] });
         map.push({ id: m.id, field: "usdgHeld" });
+      } else if (m.kind === "blend-basket") {
+        calls.push({ address: m.address, abi: erc20Abi, functionName: "totalSupply" });
+        map.push({ id: m.id, field: "totalSupply" });
       } else if (m.kind === "priors-pool") {
         calls.push({ address: m.address, abi: priorsPoolAbi, functionName: "totalAssets" });
         map.push({ id: m.id, field: "totalAssets" });

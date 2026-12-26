@@ -110,6 +110,9 @@ export function noLiquidity(m: Market): string | null {
       return big(m.state.totalLiquidity) > 0n ? null : "Vault holds no liquidity at the indexed block";
     case "texel-credits":
       return m.state.operator && !/^0x0{40}$/.test(m.state.operator) ? null : "Texel is not taking payments right now";
+    case "blend-basket":
+      // shares are minted on demand from each asset's pool; a paused basket still sells
+      return m.state.totalSupply === undefined ? "The basket could not be read at the indexed block" : null;
     case "priors-pool":
       if (m.state.seeded === "false") return "The pool is not open yet";
       return big(m.state.totalAssets) > 0n ? null : "Pool holds no USDG at the indexed block";

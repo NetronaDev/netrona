@@ -91,6 +91,10 @@ const STEPWISE_ONLY = new Set(["borrow", "repay", "addLiquidity"]);
 const paysFromWallet = (reg: Registry, s: WorkflowSpec["branches"][number]["steps"][number]) =>
   s.action === "deposit" && reg.markets.some((m) => m.kind === "texel-credits" && m.address?.toLowerCase() === s.vault.toLowerCase());
 
+/** Blend trades its baskets for whoever calls its router, and Netrona has no on-chain adapter for it. */
+const tradesBasket = (reg: Registry, s: WorkflowSpec["branches"][number]["steps"][number]) =>
+  (s.action === "deposit" || s.action === "withdraw") && reg.markets.some((m) => m.kind === "blend-basket" && m.address?.toLowerCase() === s.vault.toLowerCase());
+
 /** Best path for a swap step: quote every candidate path (max 2 hops) and keep the highest output. */
 export async function bestSwapPath(
   client: PublicClient,
@@ -238,6 +242,10 @@ async function planOnce(
   }
   if (mode === "atomic" && wf.branches.some((b) => b.steps.some((s) => paysFromWallet(reg, s)))) {
     warnings.push("Texel adds credits to the wallet that pays, so this workflow runs step by step from your wallet.");
+    mode = "stepwise";
+  }
+  if (mode === "atomic" && wf.branches.some((b) => b.steps.some((s) => tradesBasket(reg, s)))) {
+    warnings.push("Blend baskets are traded straight from your wallet, so this workflow runs step by step.");
     mode = "stepwise";
   }
   if (mode === "atomic" && !dep) {

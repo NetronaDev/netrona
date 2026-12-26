@@ -14,8 +14,9 @@ export type ComposerData = {
   tokens: Array<{ address: string; symbol: string; decimals: number; kind: string }>;
   /** ERC-4626 vaults, then Delta stake vaults (`delta`: takes either token, ends staked, withdrawn from Positions),
    * Texel credits (`texel`: takes USDG, booked by Texel to the paying wallet, used on texel.run),
+   * Blend baskets (`blend`: bought with USDG, sold back to it),
    * then the Priors credit pool (`priors`: takes USDG, ends as shares lent in the user's name, withdrawn from Positions) */
-  vaults: Array<{ address: string; label: string; asset: string; assetSymbol: string; totalAssets: string; decimals: number; minor?: boolean; delta?: { tokens: [string, string] }; priors?: true; texel?: true; longbow?: true }>;
+  vaults: Array<{ address: string; label: string; asset: string; assetSymbol: string; totalAssets: string; decimals: number; minor?: boolean; delta?: { tokens: [string, string] }; priors?: true; texel?: true; longbow?: true; blend?: true }>;
   lending: Array<{ id: string; label: string; loanToken: string; loanSymbol: string; supplied: string; collateralToken: string; collateralSymbol: string; available: string; lltv: string }>;
   /** Uniswap V3 and V4 pools a liquidity step can enter (funded; V4 hook-free with an LP fee up to 1%) */
   /** Uniswap V4 swaps and liquidity are on */

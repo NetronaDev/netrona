@@ -26,7 +26,7 @@ export default async function Automation() {
   const orders = ntrToken()
     ? {
         usdg: ADDR.USDG,
-        tokens: CORE_TOKENS.filter((t) => t.kind !== "wrapped").map((t) => ({ address: t.address, symbol: t.symbol, name: t.kind === "native" ? "Ethereum" : t.name })),
+        tokens: CORE_TOKENS.filter((t) => t.kind !== "wrapped" && t.address !== ADDR.INDEX_TOKEN).map((t) => ({ address: t.address, symbol: t.symbol, name: t.kind === "native" ? "Ethereum" : t.name })),
         vaults: registry.markets.filter((m) => m.kind === "erc4626-vault" && m.address && isCuratedVault(m.address) && m.tokens[0]).map((m) => ({ address: m.address!, name: m.name ?? m.symbol ?? "Vault", asset: m.tokens[0]! })),
       }
     : null;

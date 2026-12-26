@@ -129,9 +129,15 @@ const GROUP: Record<
     href: "/explorer/priors",
     next: ["/composer?protocol=priors", "Lend more"],
   },
+  blend: {
+    name: "Blend baskets",
+    icon: "Blend",
+    href: "/explorer/blend",
+    next: ["/composer?protocol=blend", "Buy or sell"],
+  },
   "test-vaults": { name: "Netrona test vaults", icon: "Test Vaults" },
 };
-const ORDER = ["wallet", "morpho-vaults", "longbow", "morpho-blue", "delta", "priors", "test-vaults"];
+const ORDER = ["wallet", "morpho-vaults", "longbow", "morpho-blue", "delta", "priors", "blend", "test-vaults"];
 
 /** What a lookup shows, so the empty page explains itself before anyone connects. */
 const WHAT = [

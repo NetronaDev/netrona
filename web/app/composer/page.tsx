@@ -37,6 +37,8 @@ async function composerData(): Promise<ComposerData> {
   const priorsPools = registry.markets.filter((m) => m.kind === "priors-pool" && !noLiquidity(m) && m.address);
   // Texel credits: the wallet pays USDG, Texel books the credits to it
   const texel = registry.markets.filter((m) => m.kind === "texel-credits" && !noLiquidity(m) && m.address);
+  // Blend baskets: bought with USDG and sold back to it, both from the wallet
+  const baskets = registry.markets.filter((m) => m.kind === "blend-basket" && m.address && !noLiquidity(m) && isWorkflowVault(m.address));
   const lending = registry.markets
     .filter((m) => m.kind === "morpho-market" && !noLiquidity(m))
     .sort((a, b) => (big(b.state.totalSupplyAssets) > big(a.state.totalSupplyAssets) ? 1 : -1));
@@ -54,6 +56,7 @@ async function composerData(): Promise<ComposerData> {
     tokens: CORE_TOKENS.map((t) => ({ address: t.address, symbol: t.symbol, decimals: t.decimals, kind: t.kind })),
     vaults: [
       ...vaults.map((m) => ({ address: m.address!, label: marketLabel(registry, m), asset: m.tokens[0]!, assetSymbol: tokenLabel(registry, m.tokens[0]!), totalAssets: m.state.totalAssets ?? "0", decimals: m.decimals ?? 18, minor: !!minorVault(m, registry.block), ...(m.protocolId === "longbow" ? { longbow: true as const } : {}) })),
+      ...baskets.map((m) => ({ address: m.address!, label: m.name ?? marketLabel(registry, m), asset: m.tokens[0]!, assetSymbol: tokenLabel(registry, m.tokens[0]!), totalAssets: "0", decimals: m.decimals ?? 18, blend: true as const })),
       ...deltaVaults.map((m) => ({
         address: m.address!,
         label: m.name ?? marketLabel(registry, m),
@@ -103,7 +106,7 @@ async function composerData(): Promise<ComposerData> {
       tokens: [m.tokens[0]!, m.tokens[1]!] as [string, string],
       fee: Number(m.params.fee),
     })),
-    markets: [...vaults, ...deltaVaults, ...priorsPools, ...texel, ...lending, ...pools].map(slim),
+    markets: [...vaults, ...baskets, ...deltaVaults, ...priorsPools, ...texel, ...lending, ...pools].map(slim),
   };
 }
 

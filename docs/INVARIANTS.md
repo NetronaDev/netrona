@@ -97,3 +97,6 @@ These hold for every code path. Each one has a test; the test name is in bracket
 66. The full text of a paid plan is served only to its author or to a wallet the chain says has bought it, and only when it matches the hash on chain. [`web/test/ntr-routes.test.ts`]
 67. Netrona Pass opens at exactly 1,000,000 NTR read from the chain. One unit less, or a balance that cannot be read, gives no Pass. [`sdk/test/ntr.test.ts`, `web/test/ntr-routes.test.ts`]
 68. The Pass changes only how often the keeper checks an order. The order's price, budget, end date and slot limit are the same, an order is not sent twice, and orders without the Pass keep their 60 second check. [`sdk/test/ntr.test.ts`, mainnet fork run 2026-12-23]
+
+## Blend baskets (wallet only)
+69. A basket is bought and sold by the user's own wallet calling BlendRouter, with an exact approval, the step's minimum and a deadline; Netrona has no contract in the path, so a plan with a basket step always runs step by step and cannot be automated. Workflows take only the baskets listed in `sdk/src/adapters/blend.ts`, because anyone can create one. The router pays the Uniswap V4 PoolManager straight from the wallet, so the PoolManager is a named destination for these plans. [`sdk/test/blend.test.ts`, mainnet simulation 2026-12-26]

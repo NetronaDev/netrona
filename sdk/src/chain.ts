@@ -79,6 +79,14 @@ const MAINNET_ADDR = {
   ORBIO_CREDIT: getAddress("0xe33322da1380e61e5ae5dfb21e7f62924c73004c"),
   /** Delta (deltaliquidity.app) VaultFactory: stake vaults, one full-range Uniswap V3 position each; no verified source, not a proxy (read from bytecode and simulation, 2026-12-20) */
   DELTA_VAULT_FACTORY: getAddress("0x68EDc4948F60D21c4a7Dcbb8Ed4500cE6D0b153c"),
+  /** Blend (blend.theindex.finance) basket factory, router, lens and V4 hook (all Sourcify match, checked 2026-12-26) */
+  BLEND_FACTORY: getAddress("0x40bd43B7ff1D673e03B129dCE371761a6E81E305"),
+  BLEND_ROUTER: getAddress("0x70DDEa1f1C509cE6554de3E12370Bf8A29bA4604"),
+  BLEND_LENS: getAddress("0xbB95752f5F1464e2Bb4f17652daF68c7f75f6c05"),
+  BLEND_HOOK: getAddress("0x219B93D7c067f3cCc9E25aecDbecf1279D1Fc888"),
+  /** The Index (theindex.finance): $INDEX and the hook of its ETH pool on Uniswap V4. Neither has published source (read on chain and simulated, 2026-12-26) */
+  INDEX_TOKEN: getAddress("0x56910D4409F3a0C78C64DD8D0545FF0705389870"),
+  INDEX_HOOK: getAddress("0x2cD91bD228ff4c537031d6b8204782090c84c0cC"),
   /** Priors (priors.trade) CreditPoolV2: lenders deposit USDG for shares that cannot be transferred (Sourcify exact_match, not a proxy, checked 2026-12-21) */
   PRIORS_POOL: getAddress("0x281210097f0de7A8FB6F87310AF0f089c9C8DE21"),
   /** Texel (texel.run) TexelCredits: takes USDG for credits in a plain transfer (Sourcify exact_match, not a proxy, checked 2026-12-22) */

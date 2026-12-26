@@ -1,10 +1,11 @@
 import { decodeAbiParameters, getAddress, keccak256, parseAbi, toHex, type Address, type Hex, type PublicClient } from "viem";
 import { ADDR, CHAIN_ID, hasContract } from "../chain";
-import { deltaFarmAbi, deltaVaultAbi, erc20Abi, erc4626Abi, morphoAbi, orbioExchangeAbi, priorsPoolAbi, texelCreditsAbi, uniV3PoolAbi, v4StateViewAbi } from "../abis";
+import { blendFactoryAbi, blendHookAbi, blendVaultAbi, deltaFarmAbi, deltaVaultAbi, erc20Abi, erc4626Abi, morphoAbi, orbioExchangeAbi, priorsPoolAbi, texelCreditsAbi, uniV3PoolAbi, v4StateViewAbi } from "../abis";
 import { priorsMarket } from "../adapters/priors";
+import { BLEND_BASKETS } from "../adapters/blend";
 import { texelMarket } from "../adapters/texel";
 import { deltaVaultName } from "../adapters/delta";
-import { CORE_TOKENS, HIDDEN_PARTNER_TOKENS, coreToken, safeName, safeSymbol } from "../tokens";
+import { CORE_TOKENS, HIDDEN_PARTNER_TOKENS, coreToken, safeName, safeSymbol, shortAddr } from "../tokens";
 import type { DiscoveredContract, Market, Protocol, Registry } from "../types";
 import { scanLogs } from "./logs";
 
@@ -184,6 +185,13 @@ export async function scanMarkets(
     const [texel] = await readMarketState(client, [texelMarket({})], latest);
     markets.push(texel!);
     log(`texel: credits contract, ${Number(texel!.state.usdgHeld ?? 0) / 1e6} USDG held`);
+  }
+
+  // ---------------------------------------------------------------- Blend baskets (the listed ones)
+  if (fromBlock === 0n && hasContract(ADDR.BLEND_FACTORY)) {
+    const baskets = await blendMarkets(client, latest);
+    markets.push(...baskets);
+    log(`blend: ${baskets.length} listed baskets`);
   }
 
   // ---------------------------------------------------------------- Uniswap V3
@@ -377,6 +385,40 @@ export async function scanMarkets(
 }
 
 /** State of every market at `blockNumber`: pool liquidity and price, Morpho supply and borrow, vault assets. */
+export async function blendMarkets(client: PublicClient, blockNumber: bigint): Promise<Market[]> {
+  const out: Market[] = [];
+  for (const { address, name } of BLEND_BASKETS) {
+    const [known, key, assets] = await Promise.all([
+      client.readContract({ address: ADDR.BLEND_FACTORY, abi: blendFactoryAbi, functionName: "isBasket", args: [address], blockNumber }),
+      client.readContract({ address: ADDR.BLEND_HOOK, abi: blendHookAbi, functionName: "poolKeyFor", args: [address, ADDR.USDG], blockNumber }),
+      client.readContract({ address, abi: blendVaultAbi, functionName: "constituents", blockNumber }),
+    ]);
+    if (!known) throw new Error(`${address} is not a Blend basket`);
+    const meta = await tokenMeta(client, [address, ...assets]);
+    out.push({
+      id: address,
+      protocolId: "blend",
+      kind: "blend-basket",
+      address,
+      shareToken: address,
+      tokens: [ADDR.USDG],
+      name,
+      symbol: meta.get(address.toLowerCase())?.symbol,
+      decimals: 18,
+      params: {
+        currency0: key.currency0,
+        currency1: key.currency1,
+        fee: key.fee,
+        tickSpacing: key.tickSpacing,
+        hooks: key.hooks,
+        assets: assets.map((a) => meta.get(a.toLowerCase())?.symbol ?? shortAddr(a)).join(", "),
+      },
+      state: {},
+    });
+  }
+  return readMarketState(client, out, blockNumber);
+}
+
 export async function readMarketState(client: PublicClient, markets: Market[], blockNumber: bigint): Promise<Market[]> {
   const calls: any[] = [];
   const slots: Array<{ i: number; n: number }> = [];
@@ -405,6 +447,8 @@ export async function readMarketState(client: PublicClient, markets: Market[], b
         { address: ADDR.USDG, abi: erc20Abi, functionName: "balanceOf", args: [m.address] },
         { address: m.address, abi: texelCreditsAbi, functionName: "operator" },
       );
+    } else if (m.kind === "blend-basket" && m.address) {
+      calls.push({ address: m.address, abi: blendVaultAbi, functionName: "totalSupply" }, { address: m.address, abi: blendVaultAbi, functionName: "paused" });
     } else if (m.kind === "priors-pool" && m.address) {
       calls.push(
         { address: m.address, abi: priorsPoolAbi, functionName: "totalAssets" },
@@ -456,6 +500,11 @@ export async function readMarketState(client: PublicClient, markets: Market[], b
           ...(paused !== undefined ? { farmPaused: String(paused) } : {}),
         },
       };
+    }
+    if (m.kind === "blend-basket") {
+      const supply = g(0) as bigint | undefined;
+      const paused = g(1) as boolean | undefined;
+      return { ...m, state: supply === undefined || paused === undefined ? {} : { totalSupply: String(supply), paused: String(paused) } };
     }
     if (m.kind === "texel-credits") {
       const held = g(0) as bigint | undefined;
@@ -592,7 +641,7 @@ export function protocols(markets: Market[], stats: Record<string, number>): Pro
         { address: ADDR.UNI_UNIVERSAL_ROUTER, role: "UniversalRouter" },
         { address: ADDR.UNI_V4_POSITION_MANAGER, role: "PositionManager" },
       ],
-      indexed: { markets: n("uniswap-v4"), notes: [`${stats.uniswapV4ListedPools} pools between listed tokens, ${stats.uniswapV4LiquidPools ?? 0} with liquidity. Plans use pools without hooks and with an LP fee of 1% or less, and pools on the two Pons hooks Netrona checked (NTR and Orbio agent tokens).`] },
+      indexed: { markets: n("uniswap-v4"), notes: [`${stats.uniswapV4ListedPools} pools between listed tokens, ${stats.uniswapV4LiquidPools ?? 0} with liquidity. Plans use pools without hooks and with an LP fee of 1% or less, and pools on the two Pons hooks Netrona checked (NTR and Orbio agent tokens), and the one $INDEX pool, step by step from your wallet.`] },
       metadata: { description: "Singleton AMM with hooks. In pools without hooks, Netrona trades through the official Universal Router and handles positions through the official PositionManager.", website: "https://app.uniswap.org", docs: "https://developers.uniswap.org", source: "netrona-curated" },
     },
     ...(hasContract(ADDR.ORBIO_EXCHANGE)
@@ -644,6 +693,31 @@ export function protocols(markets: Market[], stats: Record<string, number>): Pro
               description: "Credit for AI agents. Lenders deposit USDG for pool shares; every loan is backed 1:1 by a sponsor's staked shares, so a default is paid from the sponsor's stake. Shares stay in the lender's name and are withdrawn from Positions.",
               website: "https://priors.trade",
               docs: "https://github.com/priors-agents/priors",
+              source: "netrona-curated" as const,
+            },
+          },
+        ]
+      : []),
+    ...(hasContract(ADDR.BLEND_FACTORY)
+      ? [
+          {
+            id: "blend",
+            name: "Blend",
+            category: "vault" as const,
+            integration: "supported" as const,
+            adapterIds: ["blend"],
+            actions: ["deposit" as const, "withdraw" as const],
+            contracts: [
+              { address: ADDR.BLEND_FACTORY, role: "BasketFactory" },
+              { address: ADDR.BLEND_ROUTER, role: "BlendRouter" },
+              { address: ADDR.BLEND_LENS, role: "BlendLens" },
+              { address: ADDR.BLEND_HOOK, role: "BlendHook" },
+            ],
+            indexed: { markets: n("blend"), notes: ["Baskets of stock tokens held as one share. Anyone can create a basket on Blend, so workflows take the ones Netrona lists."] },
+            metadata: {
+              description: "Stock token baskets as one ERC-20 share. Netrona buys a basket with USDG and sells it back through Blend's own router, straight from your wallet.",
+              website: "https://blend.theindex.finance",
+              docs: "https://blend.theindex.finance/docs",
               source: "netrona-curated" as const,
             },
           },

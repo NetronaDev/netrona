@@ -210,6 +210,13 @@ export function pairDetail(registry: Registry, a: string, b: string): PairMarket
       facts.push({ label: "Credits", value: "Added by Texel to the wallet that pays; refunds are asked for on texel.run" });
       weight = Number(m.state.usdgHeld ?? "0") / 10 ** decOf(usdg);
       if (m.address) link = explorerAddress(m.address);
+    } else if (m.kind === "blend-basket") {
+      const supply = BigInt(m.state.totalSupply ?? "0");
+      facts.push({ label: "Holds", value: String(m.params.assets ?? "") });
+      facts.push({ label: "Shares", value: units(supply, 18) });
+      facts.push({ label: "Trade", value: "Bought with USDG and sold back to it, straight from your wallet" });
+      weight = Number(supply) / 1e18;
+      if (m.address) link = explorerAddress(m.address);
     } else if (m.kind === "priors-pool") {
       const usdg = m.tokens[0] ?? "";
       const total = BigInt(m.state.totalAssets ?? "0");

@@ -300,6 +300,49 @@
         "description": "Stock tokens issued on Robinhood Chain. Any listed pool holding one can trade it, subject to the issuer's eligibility rules.",
         "source": "netrona-curated"
       }
+    },
+    {
+      "id": "blend",
+      "name": "Blend",
+      "category": "vault",
+      "integration": "supported",
+      "adapterIds": [
+        "blend"
+      ],
+      "actions": [
+        "deposit",
+        "withdraw"
+      ],
+      "contracts": [
+        {
+          "address": "0x40bd43B7ff1D673e03B129dCE371761a6E81E305",
+          "role": "BasketFactory"
+        },
+        {
+          "address": "0x70DDEa1f1C509cE6554de3E12370Bf8A29bA4604",
+          "role": "BlendRouter"
+        },
+        {
+          "address": "0xbB95752f5F1464e2Bb4f17652daF68c7f75f6c05",
+          "role": "BlendLens"
+        },
+        {
+          "address": "0x219B93D7c067f3cCc9E25aecDbecf1279D1Fc888",
+          "role": "BlendHook"
+        }
+      ],
+      "indexed": {
+        "markets": 4,
+        "notes": [
+          "Baskets of stock tokens held as one share. Anyone can create a basket on Blend, so workflows take the ones Netrona lists."
+        ]
+      },
+      "metadata": {
+        "description": "Stock token baskets as one ERC-20 share. Netrona buys a basket with USDG and sells it back through Blend's own router, straight from your wallet.",
+        "website": "https://blend.theindex.finance",
+        "docs": "https://blend.theindex.finance/docs",
+        "source": "netrona-curated"
+      }
     }
   ],
   "markets": [
@@ -323,6 +366,106 @@
         "paused": "false",
         "feeBps": "200",
         "bestPrice": "5500"
+      }
+    },
+    {
+      "id": "0x425031AD34E45D9A35f903f0369466Ea529F6A81",
+      "protocolId": "blend",
+      "kind": "blend-basket",
+      "address": "0x425031AD34E45D9A35f903f0369466Ea529F6A81",
+      "shareToken": "0x425031AD34E45D9A35f903f0369466Ea529F6A81",
+      "tokens": [
+        "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168"
+      ],
+      "name": "Blend AI basket",
+      "symbol": "AI",
+      "decimals": 18,
+      "params": {
+        "currency0": "0x425031AD34E45D9A35f903f0369466Ea529F6A81",
+        "currency1": "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168",
+        "fee": 0,
+        "tickSpacing": 60,
+        "hooks": "0x219B93D7c067f3cCc9E25aecDbecf1279D1Fc888",
+        "assets": "NVDA, GOOGL, MSFT"
+      },
+      "state": {
+        "totalSupply": "1972638376686171219344",
+        "paused": "false"
+      }
+    },
+    {
+      "id": "0xd46f661325ba21F54E43d263dF37c8Ec6aDA5791",
+      "protocolId": "blend",
+      "kind": "blend-basket",
+      "address": "0xd46f661325ba21F54E43d263dF37c8Ec6aDA5791",
+      "shareToken": "0xd46f661325ba21F54E43d263dF37c8Ec6aDA5791",
+      "tokens": [
+        "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168"
+      ],
+      "name": "MANIA basket",
+      "symbol": "MANIA",
+      "decimals": 18,
+      "params": {
+        "currency0": "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168",
+        "currency1": "0xd46f661325ba21F54E43d263dF37c8Ec6aDA5791",
+        "fee": 0,
+        "tickSpacing": 60,
+        "hooks": "0x219B93D7c067f3cCc9E25aecDbecf1279D1Fc888",
+        "assets": "TSLA, SPCX, NVDA, INTC, TSM, MU, AMD"
+      },
+      "state": {
+        "totalSupply": "6612474453425473101",
+        "paused": "false"
+      }
+    },
+    {
+      "id": "0x93ceFdF3eB3D825401Fcf54fa8869A0f6f85594E",
+      "protocolId": "blend",
+      "kind": "blend-basket",
+      "address": "0x93ceFdF3eB3D825401Fcf54fa8869A0f6f85594E",
+      "shareToken": "0x93ceFdF3eB3D825401Fcf54fa8869A0f6f85594E",
+      "tokens": [
+        "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168"
+      ],
+      "name": "ENT10 basket",
+      "symbol": "ENT10",
+      "decimals": 18,
+      "params": {
+        "currency0": "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168",
+        "currency1": "0x93ceFdF3eB3D825401Fcf54fa8869A0f6f85594E",
+        "fee": 0,
+        "tickSpacing": 60,
+        "hooks": "0x219B93D7c067f3cCc9E25aecDbecf1279D1Fc888",
+        "assets": "AAPL, NVDA, TSM, BABA, TSLA, AMD, MU, SNDK, INTC, MSTR"
+      },
+      "state": {
+        "totalSupply": "29576108247787558203",
+        "paused": "false"
+      }
+    },
+    {
+      "id": "0x53F5eE8daeE25358C276DF680c0ec7BFd8649321",
+      "protocolId": "blend",
+      "kind": "blend-basket",
+      "address": "0x53F5eE8daeE25358C276DF680c0ec7BFd8649321",
+      "shareToken": "0x53F5eE8daeE25358C276DF680c0ec7BFd8649321",
+      "tokens": [
+        "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168"
+      ],
+      "name": "ENTDIV basket",
+      "symbol": "ENTDIV",
+      "decimals": 18,
+      "params": {
+        "currency0": "0x53F5eE8daeE25358C276DF680c0ec7BFd8649321",
+        "currency1": "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168",
+        "fee": 0,
+        "tickSpacing": 60,
+        "hooks": "0x219B93D7c067f3cCc9E25aecDbecf1279D1Fc888",
+        "assets": "AAPL, NVDA, TSM, MU, BABA, SKHY"
+      },
+      "state": {
+        "totalSupply": "28454768976115733257",
+        "paused": "false"
       }
     },
     {
@@ -39516,6 +39659,26 @@
         "sqrtPriceX96": "88533605528195545892640514576218",
         "tick": "140383"
       }
+    },
+    {
+      "id": "0x00dd2df2f17d431cf3a0938f06c9cf9abc5e9643b6cc466ca3f71f3af246edf3",
+      "protocolId": "uniswap-v4",
+      "kind": "uniswap-v4-pool",
+      "tokens": [
+        "0x0000000000000000000000000000000000000000",
+        "0x56910D4409F3a0C78C64DD8D0545FF0705389870"
+      ],
+      "params": {
+        "fee": 10000,
+        "tickSpacing": 200,
+        "hooks": "0x2cD91bD228ff4c537031d6b8204782090c84c0cC"
+      },
+      "state": {
+        "liquidity": "49319937350033348016683",
+        "sqrtPriceX96": "55587400780697372303309117489535",
+        "tick": "131074"
+      },
+      "createdBlock": 1670755
     }
   ],
   "discovered": [

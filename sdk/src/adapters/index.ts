@@ -9,15 +9,18 @@ import { orbioExchangeAdapter } from "./orbioExchange";
 import { deltaAdapter } from "./delta";
 import { priorsAdapter } from "./priors";
 import { texelAdapter } from "./texel";
+import { blendAdapter } from "./blend";
+import { uniswapV4IndexAdapter } from "./uniswapV4Index";
 
 export type { AdapterSpec, DirectParams, DirectTx, AdapterConstraints, RouterLeg } from "./types";
-export { uniswapV3Adapter, uniswapV4Adapter, uniswapV4PonsAdapter, uniswapV4PonsV2Adapter, orbioExchangeAdapter, erc4626Adapter, morphoBlueAdapter, deltaAdapter, priorsAdapter, texelAdapter };
+export { uniswapV3Adapter, uniswapV4Adapter, uniswapV4PonsAdapter, uniswapV4PonsV2Adapter, orbioExchangeAdapter, erc4626Adapter, morphoBlueAdapter, deltaAdapter, priorsAdapter, texelAdapter, blendAdapter, uniswapV4IndexAdapter };
+export { BLEND_BASKETS, blendPoolKey, isBlendBasket, quoteBlendSell } from "./blend";
 export { PRIORS_EARLY_EXIT_BPS, PRIORS_MIN_HOLD, PRIORS_NAME, priorsMarket } from "./priors";
 export { TEXEL_MAX_USDG, TEXEL_MIN_USDG, TEXEL_NAME, texelMarket } from "./texel";
 export { readPriorsLend, priorsWithdrawTxs, type PriorsLend } from "./priorsPositions";
 export { deltaFullRangeAmounts, deltaLiquidityFor, deltaRatioAmounts, deltaSharesFor, deltaSwapAmount, deltaVaultName } from "./delta";
 export { deltaClaimTxs, deltaExitTxs, readDeltaStakes, type DeltaStake } from "./deltaStakes";
-export { v4Blocker, V4_MAX_FEE, isPonsPool, ponsHookOf } from "./uniswapV4";
+export { v4Blocker, V4_MAX_FEE, isPonsPool, ponsHookOf, isIndexPool } from "./uniswapV4";
 export { marketParamsOf, morphoWithdrawSupplyTxs, morphoClosePositionTxs, type MarketParams, type WalletTx } from "./morphoBlue";
 
 /**
@@ -32,6 +35,8 @@ const REGISTRY: RegisteredAdapter[] = [
   // before the plain V4 adapter: the first adapter that supports a market owns it
   { spec: uniswapV4PonsAdapter, tier: "maintained", onchainKey: "uniswapV4PonsAdapter" },
   { spec: uniswapV4PonsV2Adapter, tier: "maintained", onchainKey: "uniswapV4PonsV2Adapter" },
+  // wallet only: no on-chain adapter for the $INDEX hook
+  { spec: uniswapV4IndexAdapter, tier: "tested", onchainKey: "" },
   { spec: orbioExchangeAdapter, tier: "maintained", onchainKey: "orbioExchangeAdapter" },
   { spec: uniswapV4Adapter, tier: "maintained", onchainKey: "uniswapV4Adapter" },
   { spec: erc4626Adapter, tier: "maintained", onchainKey: "erc4626Adapter" },
@@ -42,6 +47,8 @@ const REGISTRY: RegisteredAdapter[] = [
   { spec: priorsAdapter, tier: "tested", onchainKey: "priorsPoolAdapter" },
   // wallet only: Texel credits the sender of the USDG, so there is no on-chain adapter
   { spec: texelAdapter, tier: "tested", onchainKey: "" },
+  // wallet only: BlendRouter mints and redeems for the sender, and there is no on-chain adapter
+  { spec: blendAdapter, tier: "tested", onchainKey: "" },
 ];
 
 export const adapters = (): RegisteredAdapter[] => REGISTRY;

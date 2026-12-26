@@ -46,7 +46,7 @@ function stepSummary(s: WorkflowStep, data: ComposerData): string {
   }
 }
 
-const PROTOCOL_NAME: Record<string, string> = { "uniswap-v3": "Uniswap", "uniswap-v4": "Uniswap", "morpho-vaults": "Morpho Vaults", "morpho-blue": "Morpho Blue", orbio: "Orbio", delta: "Delta", priors: "Priors", texel: "Texel", longbow: "Longbow" };
+const PROTOCOL_NAME: Record<string, string> = { "uniswap-v3": "Uniswap", "uniswap-v4": "Uniswap", "morpho-vaults": "Morpho Vaults", "morpho-blue": "Morpho Blue", orbio: "Orbio", delta: "Delta", priors: "Priors", blend: "Blend", texel: "Texel", longbow: "Longbow" };
 
 /** What a step acts on, for its node: the protocol's logo, or for a best-route swap the token it ends in. */
 function stepMark(s: WorkflowStep, data: ComposerData): { protocol?: string; token?: { symbol: string; address: string } } {
@@ -208,6 +208,9 @@ function ComposerWorkspace({ data, params }: { data: ComposerData; params: Pick<
     // Longbow: 25 USDG into its largest vault
     const longbow = p === "longbow" ? data.vaults.find((v) => v.longbow && !v.minor) : undefined;
     if (longbow && usdgTok) return { wf: { ...blank(`USDG into ${longbow.label}`), input: { token: usdgTok.address as Address, amount: "25" }, branches: [{ shareBps: 10_000, steps: [{ id: "s1", action: "deposit", vault: longbow.address as Address }] }] }, msg: fail };
+    // Blend: 25 USDG into the first listed basket
+    const basket = p === "blend" ? data.vaults.find((v) => v.blend) : undefined;
+    if (basket && usdgTok) return { wf: { ...blank(`USDG into the ${basket.label}`), input: { token: usdgTok.address as Address, amount: "25" }, branches: [{ shareBps: 10_000, steps: [{ id: "s1", action: "deposit", vault: basket.address as Address }] }] }, msg: fail };
     // Texel: 10 USDG of credits
     const texel = p === "texel" ? data.vaults.find((v) => v.texel) : undefined;
     if (texel && usdgTok) return { wf: { ...blank("Buy Texel credits"), input: { token: usdgTok.address as Address, amount: "10" }, branches: [{ shareBps: 10_000, steps: [{ id: "s1", action: "deposit", vault: texel.address as Address }] }] }, msg: fail };

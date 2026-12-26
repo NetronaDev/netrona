@@ -47,11 +47,14 @@ const STOCKS: Record<string, string> = {
  * no owner, not a proxy) and a pool with liquidity against ETH or USDG. Mainnet only.
  * ORBIO, checked 2026-12-20: Sourcify exact_match as PonsV2LauncherToken (OpenZeppelin ERC20 + ERC20Burnable),
  * empty EIP-1967 slot, 18 decimals; Uniswap V3 pools ORBIO/USDG 1% and ORBIO/WETH 0.3% hold liquidity (orbio.so).
+ * INDEX, checked 2026-12-26, is the one entry without published source. Read on chain: not a proxy, no mint,
+ * tax or blacklist function (it does have an owner), and a simulated buy and sell move exactly the quoted amounts.
  */
 const LISTED: Array<{ symbol: string; name: string; address: string; decimals: number }> = [
   { symbol: "ORBIO", name: "Orbio", address: "0xaa07a0e9209e16ac99708c3ec70159c6ef3128a3", decimals: 18 },
   // Orbio Credit: plain ERC-20 behind an ERC1967 proxy (OrbioCreditV5, Sourcify exact_match), bought on Orbio's exchange
   { symbol: "CREDIT", name: "Orbio Credit", address: "0xe33322da1380e61e5ae5dfb21e7f62924c73004c", decimals: 6 },
+  { symbol: "INDEX", name: "The Index", address: "0x56910D4409F3a0C78C64DD8D0545FF0705389870", decimals: 18 },
 ];
 
 type PonsEntry = { address: string; symbol: string; name: string; decimals: number; partner?: string; platform?: boolean };

@@ -78,6 +78,7 @@ const PROTOCOL_LOGOS: Array<[RegExp, string]> = [
   [/^delta\b/i, "/protocols/delta.svg"], // deltaliquidity.app/icon.svg on Delta's own background, 2026-12-21
   [/^priors\b/i, "/protocols/priors.svg"], // priors.trade/logo.svg (its own 64 px tile), 2026-12-21
   [/^texel\b/i, "/tokens/texel.svg"], // texel.run/icon.svg, 2026-12-22
+  [/^blend\b/i, "/protocols/blend.svg"], // blend.theindex.finance/icon.svg as served, 2026-12-26
   [/wrapped ether|^weth$/i, "/protocols/weth.svg"],
   [/robinhood|stock token/i, "/protocols/robinhood.svg"],
 ];

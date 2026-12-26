@@ -238,6 +238,8 @@ export function Inspector({
               ? "Delta adds your token and the other one to its Uniswap V3 range and stakes the shares for you, so the branch ends here. Withdraw and rewards are on Positions."
               : data.vaults.find((v) => lc(v.address) === lc(step.vault))?.texel
                 ? "Your wallet pays Texel in USDG, 5 to 1,000 at a time, and Texel adds the credits to that wallet at its own price. Spend them or ask for a refund on texel.run. The branch ends here."
+              : data.vaults.find((v) => lc(v.address) === lc(step.vault))?.blend
+                ? "A basket of stock tokens held as one share. Blend trades every token in it in one transaction, from your wallet. Sell it back to USDG with a withdraw step."
               : data.vaults.find((v) => lc(v.address) === lc(step.vault))?.priors
                 ? "Priors lends your USDG to AI agents whose credit lines a sponsor backs in full. The shares stay in your name and cannot be moved, so the branch ends here. Withdraw on Positions; within 7 days it costs 0.5%."
                 : step.action === "deposit"
@@ -402,12 +404,12 @@ function VaultPicker({ value, onChange, data, fits, hint, only }: { value: strin
           {sorted.map((v) => (
             <option key={v.address} value={v.address}>
               {fits(v) ? "" : "✕ "}
-              {v.delta ? `${v.label} · takes ${v.assetSymbol}, staked` : v.texel ? `${v.label} · paid in ${v.assetSymbol}` : v.priors ? `${v.label} · takes ${v.assetSymbol}, lent` : `${v.label} · ${compact(v.totalAssets, data.tokens.find((t) => lc(t.address) === lc(v.asset))?.decimals ?? 18)} ${v.assetSymbol}`}
+              {v.blend ? `${v.label} · bought with ${v.assetSymbol}` : v.delta ? `${v.label} · takes ${v.assetSymbol}, staked` : v.texel ? `${v.label} · paid in ${v.assetSymbol}` : v.priors ? `${v.label} · takes ${v.assetSymbol}, lent` : `${v.label} · ${compact(v.totalAssets, data.tokens.find((t) => lc(t.address) === lc(v.asset))?.decimals ?? 18)} ${v.assetSymbol}`}
             </option>
           ))}
         </select>
       </label>
-      <span className="mt-1 block text-[11.5px] text-text-3">{hint}{endsHere(pool.find((v) => lc(v.address) === lc(value))) ? "" : " Total assets as indexed; the review reads them live."}</span>
+      <span className="mt-1 block text-[11.5px] text-text-3">{hint}{endsHere(pool.find((v) => lc(v.address) === lc(value))) || pool.find((v) => lc(v.address) === lc(value))?.blend ? "" : " Total assets as indexed; the review reads them live."}</span>
       {hidden > 0 && (
         <button type="button" onClick={() => setAll((x) => !x)} aria-pressed={all} className="mt-1 text-[11.5px] font-medium text-accent hover:text-accent-ink">
           {all ? "Hide trial and small vaults" : `Show all (${hidden} trial or small vaults hidden)`}

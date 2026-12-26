@@ -5,6 +5,7 @@ import { coreToken, isNative, safeTag, shortAddr } from "./tokens";
 import type { Registry } from "./types";
 import { tokenLabel } from "./graph";
 import { isWorkflowVault } from "./curated";
+import { isBlendBasket } from "./adapters/blend";
 
 /**
  * Portable workflow specification `netrona.workflow/1` (brief §8). Plain JSON, versioned, safe to share:
@@ -89,6 +90,8 @@ export const isAutomationStep = (s: WorkflowStep) => s.action === "monitor" || s
  * Structural and asset-compatibility validation against the registry. Balance, allowance and simulation checks
  * happen in the planner, because they need the user's address and the current block.
  */
+export const OFF_LIST_BASKET = "This basket is not on Netrona's list, so it cannot be used in a workflow.";
+
 /** Error a workflow gets for a vault off Netrona's curated list. */
 export const OFF_LIST_VAULT = "This vault is not on Netrona's curated list, so it cannot be used in a workflow.";
 
@@ -157,6 +160,15 @@ export function validateWorkflow(input: unknown, reg: Registry, opts: { automati
             cur = "position";
             break;
           }
+          const basket = reg.markets.find((m) => m.kind === "blend-basket" && m.address?.toLowerCase() === s.vault.toLowerCase());
+          if (basket) {
+            if (!isBlendBasket(basket.address)) issues.push({ level: "error", path, message: OFF_LIST_BASKET });
+            else if (basket.tokens[0]!.toLowerCase() !== curErc.toLowerCase()) {
+              issues.push({ level: "error", path, message: `A Blend basket is bought with USDG, but the step receives ${here}. Add a swap first.` });
+            }
+            cur = s.vault;
+            break;
+          }
           const delta = reg.markets.find((m) => m.kind === "delta-vault" && m.address?.toLowerCase() === s.vault.toLowerCase());
           if (delta) {
             // a Delta deposit takes either of the vault's two tokens and ends staked in its farm
@@ -176,6 +188,13 @@ export function validateWorkflow(input: unknown, reg: Registry, opts: { automati
           break;
         }
         case "withdraw": {
+          const basket = reg.markets.find((m) => m.kind === "blend-basket" && m.address?.toLowerCase() === s.vault.toLowerCase());
+          if (basket) {
+            if (!isBlendBasket(basket.address)) issues.push({ level: "error", path, message: OFF_LIST_BASKET });
+            else if (s.vault.toLowerCase() !== cur.toLowerCase()) issues.push({ level: "error", path, message: `Selling needs shares of this basket, but the step receives ${here}.` });
+            cur = basket.tokens[0]!;
+            break;
+          }
           const delta = reg.markets.find((m) => m.kind === "delta-vault" && m.address?.toLowerCase() === s.vault.toLowerCase());
           if (delta) {
             if (s.vault.toLowerCase() !== cur.toLowerCase()) issues.push({ level: "error", path, message: `Withdraw needs shares of this vault, but the step receives ${here}.` });

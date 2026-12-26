@@ -17,7 +17,7 @@ const PAIRS = [
   { from: "USDG", to: "TSLA", amounts: ["10", "100", "1000"], dec: 18 },
 ];
 
-const ADAPTER: Record<string, string> = { "uniswap-v3": "Uniswap V3", "uniswap-v4": "Uniswap V4", "uniswap-v4-pons": "Uniswap V4", "uniswap-v4-pons-v2": "Uniswap V4", "orbio-exchange": "Orbio" };
+const ADAPTER: Record<string, string> = { "uniswap-v3": "Uniswap V3", "uniswap-v4": "Uniswap V4", "uniswap-v4-pons": "Uniswap V4", "uniswap-v4-pons-v2": "Uniswap V4", "uniswap-v4-index": "Uniswap V4", "orbio-exchange": "Orbio" };
 
 /** Live route quotes from the chain, no wallet needed. Every number is a fresh on-chain quote. */
 export function RouteProbe() {

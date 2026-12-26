@@ -60,6 +60,25 @@ export const deltaVaultAbi = parseAbi([
 export const texelCreditsAbi = parseAbi(["function usdg() view returns (address)", "function operator() view returns (address)"]);
 
 /** Priors CreditPoolV2 (priors.trade), Sourcify exact_match, checked 2026-12-21. Lender side only. */
+const blendKey = "struct BlendPoolKey { address currency0; address currency1; uint24 fee; int24 tickSpacing; address hooks; }";
+export const blendRouterAbi = parseAbi([
+  blendKey,
+  "function buy(BlendPoolKey key, address basket, uint256 amountIn, uint256 minShares, address to, uint256 deadline) payable returns (uint256)",
+  "function sell(BlendPoolKey key, address basket, uint256 shares, uint256 minOut, address to, uint256 deadline) returns (uint256)",
+]);
+export const blendLensAbi = parseAbi([
+  blendKey,
+  "function quoteBuy(BlendPoolKey key, uint256 quoteIn) returns (uint256)",
+  "function quoteSell(BlendPoolKey key, uint256 shares) returns (uint256)",
+]);
+export const blendHookAbi = parseAbi([blendKey, "function poolKeyFor(address vault, address quote) view returns (BlendPoolKey)"]);
+export const blendVaultAbi = parseAbi([
+  "function totalSupply() view returns (uint256)",
+  "function paused() view returns (bool)",
+  "function constituents() view returns (address[])",
+]);
+export const blendFactoryAbi = parseAbi(["function isBasket(address) view returns (bool)"]);
+
 export const priorsPoolAbi = parseAbi([
   "function usdg() view returns (address)",
   "function seeded() view returns (bool)",
@@ -192,6 +211,8 @@ export const ponsV2HookAbi = parseAbi([
 export const ponsHookAbi = parseAbi([
   "function launches(bytes32 poolId) view returns (bool registered, bool memecoinIsCurrency0, address memecoin, address quoteToken, address creator, address buybackCreatorRecipient, uint16 creatorTaxBps, uint16 protocolFeeShareBps, uint16 buybackBurnBps, uint16 hookFeeBps, uint16 maxInternalPriceImpactBps, bool buybackEnabled, uint64 buybackVestingSeconds)",
 ]);
+
+export const indexHookAbi = parseAbi(["function FEE_BPS() view returns (uint256)"]);
 
 export const v4QuoterAbi = parseAbi([
   `function quoteExactInputSingle((${POOL_KEY} poolKey, bool zeroForOne, uint128 exactAmount, bytes hookData) params) returns (uint256 amountOut, uint256 gasEstimate)`,
