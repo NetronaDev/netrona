@@ -9,7 +9,8 @@ import { isIndexPool, quoteSwap, uniswapV4Adapter, v4Blocker, zeroForOneOf } fro
 const ID = "uniswap-v4-index";
 
 /**
- * The ETH/$INDEX pool of The Index (theindex.finance), the one Uniswap V4 pool where $INDEX trades. Swaps only, step by
+ * The ETH/$INDEX pool of The Index (theindex.finance) on its own hook, the pool their site trades on. $INDEX also has
+ * pools without a hook, which the router takes; the planner picks whichever pays more. Swaps only, step by
  * step through the official Universal Router: there is no on-chain adapter for its hook. The hook source is not verified,
  * so only this one pool is allowed, and the router's minimum output and exact approvals bound what the hook can do.
  * The hook takes FEE_BPS of the ETH side of every swap; quotes come from the official V4Quoter and already include it.

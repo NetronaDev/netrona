@@ -15,7 +15,15 @@ export default async function SayPage() {
   const sample = flags.sayIt ? null : await samplePlanWorkflow();
   return (
     <div className="mx-auto max-w-[1280px] px-4 py-12 sm:px-6">
-      <PageHeader eyebrow="Say it, build it" title="One sentence in, a plan out." lede="Tell Netrona the move in everyday words. It assembles a draft from listed tokens and curated vaults, and the plan builder takes it from there: you check it, dry-run it and sign it." />
+      {flags.sayIt ? (
+        <div className="mx-auto mb-8 max-w-[760px] text-center">
+          <p className="eyebrow mb-3">Say it, build it</p>
+          <h1 className="display text-[38px] sm:text-[52px]">Say it. See it. Sign it.</h1>
+          <p className="mx-auto mt-3 max-w-xl text-[15.5px] text-text-2">Write the move in everyday words. Netrona draws the plan from listed tokens and curated vaults.</p>
+        </div>
+      ) : (
+  <PageHeader eyebrow="Say it, build it" title="One sentence in, a plan out." lede="Tell Netrona the move in everyday words. It assembles a draft from listed tokens and curated vaults, and the plan builder takes it from there: you check it, dry-run it and sign it." />
+      )}
       {flags.sayIt ? (
         <SayView maxChars={SAY_MAX_CHARS} available={sayKeySet()} />
       ) : (

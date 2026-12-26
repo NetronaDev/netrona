@@ -31,6 +31,7 @@ const LOGOS: Record<string, string> = {
   ORBANCY: "/tokens/orbancy.png",
   MVA: "/tokens/mva.png",
   OCTIO: "/tokens/octio.png",
+  INDEX: "/tokens/index.svg", // theindex.finance/favicon.svg as served, 2026-12-26
 };
 
 /** Logo file of a token, or undefined when it has none (callers then draw a lettered tile). */

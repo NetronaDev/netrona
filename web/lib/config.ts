@@ -41,7 +41,7 @@ export const flags = {
   uniswapV4: process.env.NEXT_PUBLIC_FEATURE_UNISWAP_V4 === "1",
   devWallet: process.env.NEXT_PUBLIC_DEV_WALLET === "1",
   // Post-launch features (all off by default; each shows a Coming soon page until its flag is "1").
-  /** Say it, build it: a plan in words becomes a workflow (needs ANTHROPIC_API_KEY on the server). */
+  /** Say it, build it: a plan in words becomes a workflow (needs an OpenAI, OpenRouter or Anthropic key on the server). */
   sayIt: process.env.NEXT_PUBLIC_FEATURE_SAY_IT === "1",
   /** Position Guard: Morpho borrow protection (needs NetronaPositionGuard in the deployment file). */
   positionGuard: process.env.NEXT_PUBLIC_FEATURE_POSITION_GUARD === "1",

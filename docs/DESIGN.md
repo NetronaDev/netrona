@@ -45,6 +45,8 @@ Protocol colours in graphs: the `/graph` stage uses the `--graph-*` tints (see G
 
 - Basket picker (`components/features/basket-view.tsx`): token toggle tiles (max 4), amount field, whole-percent split that must total 100, then the composer's review drawer. Says plainly how many transactions it takes.
 
+- Say it (`components/features/{say-view,say-plan}.tsx`): one centred column. A single sentence box (Enter sends, Shift+Enter breaks the line), three example cards that fill and send in one tap, then three steps. The answer replaces the examples: an editable amount, a split bar, one card per branch, Review and simulate (the composer link carries the amount). Under the amount: the connected wallet's balance read in the browser (`use-say-balance.ts`) with Max, which keeps gas aside for ETH; a failed read says so. A refusal offers to change the sentence or build by hand.
+
 - Wallet tools (`components/features/{ladder,allowances,earnings}-view.tsx`): `ConnectFirst` before a wallet, rows in one bordered card. Slow chain reads say what is being read and show results as they arrive; a figure that cannot be explained reads "Not computed", never zero.
 
 ## States

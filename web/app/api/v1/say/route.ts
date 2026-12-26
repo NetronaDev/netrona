@@ -48,7 +48,7 @@ export async function POST(req: Request) {
   const registry = await getRegistry();
   const cat = sayCatalog(registry);
   const { text } = redactPlan(body.text, cat);
-  if (text.length < 4) return apiError(400, "bad_text", "Write a plan in words, for example: put 100 USDG in the best USDG vault.");
+  if (text.length < 4) return apiError(400, "bad_text", "Write a plan in words, for example: put 100 USDG in the Steakhouse USDG vault.");
 
   if (!rateLimit("say-all", DAILY_MAX, 86_400_000).ok) return apiError(429, "busy", "Drafting is fully booked today. Build this plan in the composer.");
   const call = await askForDraft(text, cat);
